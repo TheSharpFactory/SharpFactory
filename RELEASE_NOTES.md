@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.3.1 — 2026-11-30
 
 ### The release without a third-party action (SF-209)
 

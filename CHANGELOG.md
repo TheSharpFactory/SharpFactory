@@ -3,13 +3,22 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
-## Unreleased
+## 1.2.3.1 — 2026-11-30
 
 ### Changes
 
 - **Release:** the GitHub release is published with GitHub's own command line instead of a third-party action, so
   no outside code runs where the update signing key is. Nothing changes in the app, the command line or the generated
   code.
+
+### Downloads
+
+| Download | What |
+|---|---|
+| `TheSharpFactory-win-x64.zip`, `TheSharpFactory-win-arm64.zip` | The app for Windows |
+| `TheSharpFactory-osx-arm64.zip`, `TheSharpFactory-osx-x64.zip` | The app for macOS (Apple silicon, Intel) |
+| `TheSharpFactory-linux-x64.tar.gz` | The app for Linux |
+| `sharpfactory-cli-*` | The command line, `sharpfactory`, for the same systems |
 
 ---
 
