@@ -3,6 +3,16 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **Release:** the GitHub release is published with GitHub's own command line instead of a third-party action, so
+  no outside code runs where the update signing key is. Nothing changes in the app, the command line or the generated
+  code.
+
+---
+
 ## 1.2.3.0 — 2026-11-24
 
 ### Changes

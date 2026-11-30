@@ -5,6 +5,31 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### The release without a third-party action (SF-209)
+
+Changes
+- `release.yml` published the release with `softprops/action-gh-release@v3`, a third-party action pinned to a tag,
+  in the job that has the `UPDATE_SIGNING_KEY` secret. A tag can be moved to other code: in March 2025 the tags of
+  `tj-actions/changed-files` were moved to code that printed the runner's secrets into the logs. A leaked signing key
+  would let anyone sign updates the app installs.
+- The step is now `gh release create <tag> dist/* --verify-tag --latest --title ... --notes-file ...`, with the
+  GitHub command line that is on the runner and the job's own token: same title, notes, files and Latest mark.
+- `actions/checkout` and `actions/setup-dotnet` stay: they are GitHub's own. A tag is still pushed only after CI
+  passes on its commit (the release process), so the item's second point needs no change (user, 2026-11-29).
+
+Verification
+- The workflow parses as YAML; the flags are those of `gh release create` 2.105. The step runs for real on the next
+  release, which is checked as every release is: Latest, 12 files, the downloaded command line's checksum.
+
+Commit message
+```
+Publish the release with gh instead of a third-party action (SF-209)
+```
+
+---
+
 ## 1.2.3.0 — 2026-11-24
 
 ### Enable System.Text.Json and Optimize JSON (SF-238)

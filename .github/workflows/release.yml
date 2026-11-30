@@ -110,8 +110,13 @@ jobs:
           openssl dgst -sha256 -verify App/SF.App/Packaging/update-signing-key.pem \
             -signature dist/SHA256SUMS.txt.sig dist/SHA256SUMS.txt
 
-      - uses: softprops/action-gh-release@v3
-        with:
-          name: The Sharp Factory ${{ steps.notes.outputs.version }}
-          body_path: ${{ runner.temp }}/release-notes.md
-          files: dist/*
+      # the GitHub command line that is already on the runner: no third-party action runs in the job that has the
+      # signing key (an action's tag can be moved to other code, as happened to tj-actions/changed-files in 2025)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --latest \
+            --title "The Sharp Factory ${{ steps.notes.outputs.version }}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
