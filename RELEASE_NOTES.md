@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.3.2 — 2026-12-09
 
 ### Model file and settings on System.Text.Json (SF-049)
 

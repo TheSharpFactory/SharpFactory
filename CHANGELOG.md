@@ -3,7 +3,7 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
-## Unreleased
+## 1.2.3.2 — 2026-12-09
 
 ### Changes
 
@@ -12,6 +12,15 @@ release on GitHub, with its downloads.
   on one line, without indentation, so they are smaller and save faster. Files saved by earlier versions open as
   before, and earlier versions can open the new files. The first save of an older file rewrites it on one line.
   Nothing changes in the generated code.
+
+### Downloads
+
+| Download | What |
+|---|---|
+| `TheSharpFactory-win-x64.zip`, `TheSharpFactory-win-arm64.zip` | The app for Windows |
+| `TheSharpFactory-osx-arm64.zip`, `TheSharpFactory-osx-x64.zip` | The app for macOS (Apple silicon, Intel) |
+| `TheSharpFactory-linux-x64.tar.gz` | The app for Linux |
+| `sharpfactory-cli-*` | The command line, `sharpfactory`, for the same systems |
 
 ---
 
