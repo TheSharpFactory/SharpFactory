@@ -3,6 +3,16 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **Groundwork for SQLite.** A SQLite schema reader that builds, from a SQLite database file (ordinary or STRICT
+  tables), the same model the SQL Server reader builds, so the generator runs on it unchanged. It is not in the app or
+  the command line yet. Nothing changes for SQL Server models or in the generated code.
+
+---
+
 ## 1.2.3.2 — 2026-12-09
 
 ### Changes

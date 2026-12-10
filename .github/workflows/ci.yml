@@ -38,6 +38,9 @@ jobs:
       - name: C# writer tests
         run: dotnet test Tests/SF.CSharpWriter.Tests/SF.CSharpWriter.Tests.csproj -c Release --no-build
 
+      - name: SQLite reader tests
+        run: dotnet test Tests/SF.Sqlite.Tests/SF.Sqlite.Tests.csproj -c Release --no-build
+
       - name: UI tests (headless)
         run: dotnet test Tests/SF.App.Tests/SF.App.Tests.csproj -c Release --no-build ${{ runner.os == 'Linux' && '-- xUnit.FailSkips=true' || '' }}
 

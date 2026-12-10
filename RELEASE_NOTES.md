@@ -5,6 +5,32 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### SQLite schema reader (SF-239)
+
+Changes
+- New projects `Dependencies/SF.Sqlite` (Microsoft.Data.Sqlite 10.0.14) and `Tests/SF.Sqlite.Tests`; no existing
+  project references them and no existing file changed apart from `SF.slnx` and the two CI workflows, which now build
+  and run the new tests (the user, 2026-12-10).
+- `SqliteModelBuilder` (`CreateConnectionInfo`, `ReadDatabaseObjects`, `Populate`) builds tables and views the way
+  `ModelBuilder` does. `Server` holds the file path and `Database` the cleaned file name, so the model file checks pass.
+  The file is opened read-only and without pooling.
+- The reader translates to what the SQL Server reader gives: SQLite declared types to the existing type ids and sizes
+  (STRICT INT/INTEGER as bigint, ANY not supported, an empty type as nvarchar(max), TEXT as nvarchar(max), REAL as
+  float, TIMESTAMP as datetime, rowversion as timestamp), defaults in SQL Server's form (`((0))`, `('abc')`,
+  `(getdate())` for the 'now' forms), made-up key names (`PK_`, `UK_`, `FK_`, numbered in declaration order),
+  identity for the rowid alias, generated columns as computed.
+- The entity, foreign key and navigation property code is copied from `ModelUtils` (each copy names its source),
+  because the SQL Server reader is wired to SQL Server; the parity test guards the copies.
+- `SqliteModelParityTests`: the model of the SQLite Coverage fixture equals `Coverage.edmj` except 22 listed
+  differences; the STRICT fixture gives the same structure; the generator writes the same 153 files, and only 48
+  listed files may differ in content. 246 tests.
+- Plan and work: six waves of small tasks on disjoint files (Sonnet 5.5 and Haiku 5.5 coders), every line reviewed,
+  and a Sonnet 5.5 review of each wave whose findings were fact checked before any was taken.
+
+---
+
 ## 1.2.3.2 — 2026-12-09
 
 ### Model file and settings on System.Text.Json (SF-049)
