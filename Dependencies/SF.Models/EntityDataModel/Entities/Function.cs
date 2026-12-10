@@ -135,10 +135,6 @@ public sealed class Function : ModelBase, IModelMember
             }
         }
     }
-    public bool ShouldSerializePar()
-    {
-        return _parameters?.Count > 0;
-    }
     /// <summary>
     /// JSON Last: the last short JSON name given in the request class (the parameters). A new parameter gets the next one, so a name is never given twice
     /// </summary>

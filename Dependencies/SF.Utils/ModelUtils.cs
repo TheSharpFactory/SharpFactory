@@ -55,7 +55,7 @@ public static class ModelUtils
 
         //var errors = new List<string>();
 
-        var modelContainer = JsonUtils.Deserialize<ModelContainer>(content);
+        var modelContainer = JsonUtils.DeserializeModelContainer(content);
 
         //if (errors?.Count > 0)
         //{

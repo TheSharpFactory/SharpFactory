@@ -43,7 +43,7 @@ public sealed class UpdateTests
             assets.Append($",{{\"name\":\"SHA256SUMS.txt.sig\",\"browser_download_url\":\"{_downloads}SHA256SUMS.txt.sig\"}}");
         }
 
-        var bodyJson = System.Text.Json.JsonSerializer.Serialize(body);
+        var bodyJson = "\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(body) + "\"";
         return $"{{\"tag_name\":\"{tag}\",\"html_url\":\"https://github.com/TheSharpFactory/SharpFactory/releases/tag/{tag}\",\"body\":{bodyJson},\"assets\":[{assets}]}}";
     }
 

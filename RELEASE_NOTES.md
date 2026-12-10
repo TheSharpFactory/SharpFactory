@@ -5,6 +5,51 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Model file and settings on System.Text.Json (SF-049)
+
+Changes
+- `SF.Utils.ModelJsonContext` (source-generated) lists every model class (32 types); options: collections filled in
+  place (`PropertyCollection` needs its owner, as Newtonsoft's reuse did), defaults and read-only properties left out,
+  no indentation (the user, 2026-11-30: the model file is saved on one line). `CommonSettings.UseRootNSInProjectName`
+  is always written (`[JsonIgnore(Condition = Never)]`): its default is Yes, so No must be written.
+- `JsonUtils` has three typed methods through the context; `ModelUtils.Load` still returns null for a missing or
+  empty file, and a file that is not JSON is still reported as "It is not a model file".
+- The settings file uses `AppSettingsJsonContext`: one line, every value written (`CheckForUpdates` defaults to true,
+  so false must be written).
+- Reflection-based System.Text.Json is off in the app, the command line and both test projects
+  (`JsonSerializerIsReflectionEnabledByDefault`), so every call goes through a generated context. The three
+  reflection-based calls inside Microsoft.Data.SqlClient (vector values and parameters, enclave attestation) are never
+  reached: the schema reader reads catalog rows and result metadata only, passes no vector parameter and never turns
+  on attestation.
+- Removed: the Newtonsoft.Json package and its notice; dead code with no callers (the user, 2026-11-30, after a fact
+  check): `JsonUtils.AreDifferent`/`AreEqual`, the error-list overload, the four `Compare` wrapper classes and the
+  Newtonsoft-only `ShouldSerializePar`.
+- Plan, review and work split: a corpus of 47 model files, a trial, a review by Fable 5.2, then three coders on
+  disjoint files (Opus 5.5 the model file, Fable 5.2 the settings and the switch, Sonnet 5.5 the tests), every line
+  reviewed.
+
+Verification
+- The trial read the 45 valid files of the corpus to exactly the same model as Newtonsoft (the 2 others are an empty
+  and a garbage file); each saved on one line reads back the same in System.Text.Json and in Newtonsoft (1.2.3.1).
+- New `ModelFileJsonTests` (8): every model class in the context; five old model files (one in the older indented
+  format) save exactly the expected text made with the previous version's load; one line and stable; No kept for
+  the root namespace setting; empty and broken files reported as before; the previous version's settings file loads
+  with every value; new settings write every value; reflection is off in the tests.
+- With reflection off, the command line generates byte-identical code to 1.2.3.1 for the full test model (1424
+  files); a model file it saved on one line was opened by the released 1.2.3.1 and generated the same 174 files.
+- `DatabaseParityTests` compared the saved file's text with the reference file built by an older version (indented);
+  they now compare it with the reference loaded and saved the way the app saves today, so they still check the model,
+  not the layout. All suites pass with the database tests on: engine 181, C# writer 242, app 124.
+
+Commit message
+```
+Model file and settings on System.Text.Json with source generation (SF-049)
+```
+
+---
+
 ## 1.2.3.1 — 2026-11-30
 
 ### The release without a third-party action (SF-209)

@@ -1,5 +1,6 @@
 ﻿#region Usings
 using System;
+using System.Text.Json.Serialization;
 #endregion
 
 namespace SF.Models;
@@ -14,6 +15,8 @@ public sealed class CommonSettings : ModelBase
     private YesOrNo _enableSystemTextJson = YesOrNo.No;
     private YesOrNo _optimizeJson = YesOrNo.No;
 
+    //its default is Yes (1): No (0) must be written too, or it reads back as Yes
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public YesOrNo UseRootNSInProjectName
     {
         get

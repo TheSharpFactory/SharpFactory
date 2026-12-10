@@ -7,10 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\SF.CodeGenerator\SF.CodeGenerator.csproj" />
     <ProjectReference Include="..\SF.Db\SF.Db.csproj" />
     <ProjectReference Include="..\SF.Models\SF.Models.csproj" />

@@ -101,10 +101,6 @@ public sealed class StoredProc : ModelBase, IModelMember
             }
         }
     }
-    public bool ShouldSerializePar()
-    {
-        return _parameters?.Count > 0;
-    }
     public int Count
     {
         get

@@ -1,11 +1,11 @@
 #region Usings
-using Newtonsoft.Json;
 using SF.Common.Logging;
 using SF.Engine.Sync;
 using SF.Utils;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using System.Threading;
 #endregion
 
@@ -29,7 +29,7 @@ public static class AppSettingsStore
                 if(!File.Exists(file))
                     return new AppSettings();
 
-                var settings = JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(file)) ?? new AppSettings();
+                var settings = JsonSerializer.Deserialize(File.ReadAllText(file), AppSettingsJsonContext.Default.AppSettings) ?? new AppSettings();
 
                 //a list written as null (hand-edited, or an older version) reads as empty
                 settings.RecentFiles ??= new List<string>();
@@ -53,7 +53,8 @@ public static class AppSettingsStore
             try
             {
                 Directory.CreateDirectory(AppPaths.ConfigFolder);
-                IOUtils.SaveFile(AppPaths.SettingsFile, JsonConvert.SerializeObject(settings, Formatting.Indented));
+                //one line, every value written (the generated context, never reflection)
+                IOUtils.SaveFile(AppPaths.SettingsFile, JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings));
             }
             catch(Exception ex)
             {

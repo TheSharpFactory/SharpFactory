@@ -217,38 +217,6 @@ public static class Compare
         //}
 
     }
-    public static class Entities
-    {
-        public static bool AreDifferent(Entity one, Entity two)
-        {
-            return JsonUtils.AreDifferent(one, two);
-        }
-    }
-    public static class Views
-    {
-        public static bool AreDifferent(Entity one, Entity two)
-        {
-            return JsonUtils.AreDifferent(one, two);
-        }
-        //public static bool AreDifferent(View one, View two)
-        //{
-        //  return JsonUtils.AreDifferent(one, two);
-        //}
-    }
-    public static class StoredProcs
-    {
-        public static bool AreDifferent(StoredProc one, StoredProc two)
-        {
-            return JsonUtils.AreDifferent(one, two);
-        }
-    }
-    public static class Functions
-    {
-        public static bool AreDifferent(Function one, Function two)
-        {
-            return JsonUtils.AreDifferent(one, two);
-        }
-    }
 
     public static class Generic
     {

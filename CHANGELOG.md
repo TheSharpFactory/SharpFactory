@@ -3,6 +3,18 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **Model files and settings on System.Text.Json.** The app reads and writes its model files (.edmj) and its settings
+  with System.Text.Json and source-generated metadata, and no longer ships Newtonsoft.Json. Model files are now saved
+  on one line, without indentation, so they are smaller and save faster. Files saved by earlier versions open as
+  before, and earlier versions can open the new files. The first save of an older file rewrites it on one line.
+  Nothing changes in the generated code.
+
+---
+
 ## 1.2.3.1 — 2026-11-30
 
 ### Changes

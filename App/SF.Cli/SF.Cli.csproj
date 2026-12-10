@@ -6,6 +6,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AssemblyName>sharpfactory</AssemblyName>
     <RootNamespace>SF.Cli</RootNamespace>
+    <!-- every System.Text.Json call goes through a source-generated context: a reflection-based call throws instead of running slow -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>

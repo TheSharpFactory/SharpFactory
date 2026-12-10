@@ -43,7 +43,6 @@ under SkiaSharp and HarfBuzzSharp) and of Oniguruma (under Onigwrap).
 | `Microsoft.Data.SqlClient.SNI.runtime` (the native SQL Server network library, Windows only) | Microsoft Software License Terms | Microsoft Corporation |
 | [Microsoft.IdentityModel](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) (`Microsoft.IdentityModel.*`, `System.IdentityModel.Tokens.Jwt`) | MIT | Microsoft Corporation |
 | [Microsoft.VisualStudio.SolutionPersistence](https://github.com/microsoft/vs-solutionpersistence) | MIT | Microsoft Corporation |
-| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) | MIT | Copyright (c) 2008 James Newton-King |
 | [MicroCom.Runtime](https://github.com/kekekeks/MicroCom) | MIT | Copyright 2021 Nikita Tsukanov |
 | [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) | MIT | Tom Deseyn |
 

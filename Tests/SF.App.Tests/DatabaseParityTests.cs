@@ -79,7 +79,7 @@ public sealed class DatabaseParityTests
             app.Dialogs.ModelFileToSave = saved;
             await app.ViewModel.SaveCommand.ExecuteAsync(null);
 
-            Assert.Equal(Normalize(File.ReadAllText(reference)), Normalize(File.ReadAllText(saved)));
+            Assert.Equal(ReadAsTheAppSavesIt(reference, app.Folder), File.ReadAllText(saved));
         }
     }
 
@@ -109,12 +109,16 @@ public sealed class DatabaseParityTests
             wizard.DoneCommand.Execute(null);
 
             await app.ViewModel.SaveCommand.ExecuteAsync(null);
-            Assert.Equal(Normalize(File.ReadAllText(reference)), Normalize(File.ReadAllText(copy)));
+            Assert.Equal(ReadAsTheAppSavesIt(reference, app.Folder), File.ReadAllText(copy));
         }
     }
 
-    private static string Normalize(string json)
+    //the reference may be an older, indented file: compare the model, in the format the app saves today
+    private static string ReadAsTheAppSavesIt(string file, string folder)
     {
-        return json.Replace("\r\n", "\n");
+        var container = ModelUtils.Load(file);
+        var resaved = Path.Combine(folder, "ReferenceAsSaved.edmj");
+        ModelUtils.Save(container, resaved);
+        return File.ReadAllText(resaved);
     }
 }

@@ -8,6 +8,8 @@
     <RootNamespace>SF.App</RootNamespace>
     <ApplicationIcon>Assets\SharpFactory.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- every System.Text.Json call goes through a source-generated context: a reflection-based call throws instead of running slow -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>

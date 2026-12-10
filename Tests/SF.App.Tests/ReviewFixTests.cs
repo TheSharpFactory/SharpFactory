@@ -1,11 +1,11 @@
 #region Usings
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Newtonsoft.Json.Linq;
 using SF.App.ViewModels;
 using SF.Utils;
 using System;
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Xunit;
 #endregion
@@ -132,9 +132,9 @@ public sealed class ReviewFixTests
         {
             //a model file saved before the .NET version setting existed
             var file = app.CopyFixture();
-            var json = JObject.Parse(File.ReadAllText(file));
-            ((JObject)json["CommonSettings"]).Remove("TargetFramework");
-            File.WriteAllText(file, json.ToString());
+            var json = JsonNode.Parse(File.ReadAllText(file)).AsObject();
+            json["CommonSettings"].AsObject().Remove("TargetFramework");
+            File.WriteAllText(file, json.ToJsonString());
             Assert.DoesNotContain("TargetFramework", File.ReadAllText(file));
 
             app.ViewModel.OpenFile(file);
