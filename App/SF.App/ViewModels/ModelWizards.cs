@@ -1032,7 +1032,7 @@ internal sealed class BuildJob
         try
         {
             Result = CurrentModel == null
-                ? ModelReaders.Instance.Populate(ModelName, ConInfo, Layers, Categories, Log)
+                ? ModelReaders.Instance.Populate(ModelName, ConInfo, Layers, Categories, Log, null)
                 : ModelReaders.Instance.Update(CurrentModel, Categories, Log, null);
         }
         catch(Exception ex)

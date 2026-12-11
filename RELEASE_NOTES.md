@@ -5,6 +5,32 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Command line review fixes (SF-242)
+
+Fixes, from a Sonnet 5.5 review of SF-241 (each reproduced first)
+- `show`: a parameter's and a return column's store type no longer carries the size (`int(4)`, `bigint(8)`: the
+  size of a return column is in bytes); the size is apart, `max length 4` in the text and `maxLength` in the JSON,
+  as the Models page's details show it (-1 for a `max` type, as there). A table's or view's columns keep `nvarchar(50)`, as its column grid.
+- `new`, `add`: a chosen object that is not supported is left out, as the app's Build step does, and is listed
+  (`not supported:` lines, `notSupported` and `leftOut` in the JSON; `allObjectsRead` is true only when every
+  chosen object is in the model). With `--all` every object of the database that is not supported is listed.
+  When none of the chosen objects can be used, nothing is saved (exit 1); with `--all` on a database whose
+  objects are all not supported, they are listed too. A named object the database has but
+  whose name is not supported (`Main.Café`) is reported as not supported, not as "Not in the database".
+- `update --add`: an object that is not supported is listed in the model's `notSupported`, once; before, nothing
+  said it did not come in.
+- `--sqlite ""` and `--sqlite " "`: "Give the SQLite file" (exit 2) instead of "The path is empty". `--objects ","`
+  and `--add ","`/`--remove ","`: usage errors, instead of "The database has no tables..." or nothing.
+- `IModelSource.Populate` takes the not-supported list, as `Update` does (the app passes null and keeps its log
+  lines); `ObjectSelection` gains `SelectedNames`, `FindRecord` and `FindRecordByName` (moved from `ModelUpdater`).
+
+Tests: SF.Cli.Tests 97 (4 on SQL Server): objects not supported in `new` (also with `--all`) and `update --add`
+(listed once), nothing saved when none can be used, the empty values, and a procedure's return column in `show`.
+
+---
+
 ## 1.2.3.4 — 2026-12-11
 
 ### The command line does everything the app does (SF-241)

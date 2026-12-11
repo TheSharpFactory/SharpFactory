@@ -88,6 +88,11 @@ public sealed class SqlServerCommandsTests
 
             Assert.Equal("procedure", procedure.GetProperty("type").GetString());
             Assert.Equal(JsonValueKind.Array, procedure.GetProperty("parameters").ValueKind);
+            //as the Models page shows a return column: the store type, and the size apart
+            var id = procedure.GetProperty("returnColumns")[0];
+            Assert.Equal("Id", id.GetProperty("name").GetString());
+            Assert.Equal("int", id.GetProperty("storeType").GetString());
+            Assert.Equal(4, id.GetProperty("maxLength").GetInt32());
             Assert.Equal("function", function.GetProperty("type").GetString());
             Assert.False(string.IsNullOrEmpty(function.GetProperty("returns").GetString()));
             Assert.True(function.GetProperty("parameters").GetArrayLength() > 0);

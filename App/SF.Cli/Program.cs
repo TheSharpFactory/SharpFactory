@@ -323,6 +323,9 @@ internal static class Program
 
         var add = parsed.HasValue("--add") ? ModelCommands.SplitNames(parsed.Value("--add")) : new List<string>();
         var remove = parsed.HasValue("--remove") ? ModelCommands.SplitNames(parsed.Value("--remove")) : new List<string>();
+        if((parsed.HasValue("--add") && add.Count == 0) || (parsed.HasValue("--remove") && remove.Count == 0))
+            return ArgumentError("Give the objects' names: --add Sales.Customer,Sales.Order or --remove Sales.Customer.");
+
         if(add.Count + remove.Count > 0 && models.Count > 1)
             return ArgumentError("--add and --remove change one model: give --model <name>.");
 

@@ -166,7 +166,7 @@ internal static class ModelCommands
     {
         var all = parsed.Has("--all");
         var names = parsed.Value("--objects");
-        if(all == (names != null))
+        if(all == (names != null) || (names != null && SplitNames(names).Count == 0))
             return Program.ArgumentError("Give --all, or --objects with the objects' names: --objects Sales.Customer,Sales.Order");
 
         var conInfo = ReadConnection(parsed, out var connectionError);
@@ -206,13 +206,24 @@ internal static class ModelCommands
         var names = parsed.Value("--objects");
         output.Progress.WriteLine($"Reading {Program.DescribeSource(conInfo)}");
         var categories = source.Read(conInfo);
+        //the records of the chosen objects left out because their names are not supported (with --all, every one)
+        var notSupported = new List<string>();
         if(all)
         {
             ObjectSelection.SelectAll(categories);
         }
         else
         {
-            var notFound = ObjectSelection.Select(categories, SplitNames(names), true);
+            var notFound = new List<string>();
+            foreach(var name in ObjectSelection.Select(categories, SplitNames(names), true))
+            {
+                var record = ObjectSelection.FindRecordByName(categories.NotSupported, name);
+                if(record == null)
+                    notFound.Add(name);
+                else if(!notSupported.Contains(record))
+                    notSupported.Add(record);
+            }
+
             if(notFound.Count > 0)
             {
                 Console.Error.WriteLine("Not in the database: " + string.Join(", ", notFound) + ". The objects command with the same connection lists what it has.");
@@ -220,21 +231,60 @@ internal static class ModelCommands
             }
         }
 
-        if(ObjectSelection.CountSelected(categories) == 0)
+        var chosen = ObjectSelection.SelectedNames(categories);
+        if(chosen.Count == 0)
         {
-            Console.Error.WriteLine("The database has no tables, views, procedures, functions or sequences to choose.");
+            //with --all, the database's objects are all not supported, or it has none
+            if(all)
+                notSupported.AddRange(categories.NotSupported);
+
+            if(notSupported.Count == 0)
+            {
+                Console.Error.WriteLine("The database has no tables, views, procedures, functions or sequences to choose.");
+                return 1;
+            }
+
+            WriteLeftOut(Console.Error, notSupported, new List<string>());
+            Console.Error.WriteLine("None of the chosen objects can be used, so nothing was saved.");
             return 1;
         }
 
-        //as the app's Build step: objects the database could not describe are left out of the model, which is kept
+        //as the app's Build step: objects the database could not describe, or whose names are not supported, are left
+        //out of the model, which is kept when it has any object
         var log = new ConsoleProgressLog(output.Progress);
-        var model = source.Populate(modelName, conInfo, Defaults.ModelLayers(), categories, log);
+        var records = new List<string>();
+        var model = source.Populate(modelName, conInfo, Defaults.ModelLayers(), categories, log, records);
+        var inModel = new HashSet<string>(ModelUpdater.ObjectNames(model), StringComparer.OrdinalIgnoreCase);
+        var leftOut = new List<string>();
+        foreach(var name in chosen)
+        {
+            if(inModel.Contains(name))
+                continue;
+
+            var record = ObjectSelection.FindRecord(records, name);
+            if(record == null)
+                leftOut.Add(name);
+            else if(!all && !notSupported.Contains(record))
+                notSupported.Add(record);
+        }
+
+        if(all)
+            notSupported.AddRange(records);
+
+        if(inModel.Count == 0)
+        {
+            WriteLeftOut(Console.Error, notSupported, leftOut);
+            Console.Error.WriteLine("None of the chosen objects can be used, so nothing was saved.");
+            return 1;
+        }
+
         container.Models.Add(model);
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(modelFile));
         Directory.CreateDirectory(folder);
         ModelUtils.Save(container, modelFile);
         output.Text.WriteLine($"Added model {model.Name} to {modelFile}: {Program.Describe(model)}");
+        WriteLeftOut(output.Text, notSupported, leftOut);
         if(log.ErrorCount > 0)
             Console.Error.WriteLine("Some objects could not be read and are not in the model (the errors above; the details are in the error log).");
 
@@ -247,11 +297,26 @@ internal static class ModelCommands
             output.Json.WriteCounts(model);
             output.Json.WriteObjectNames("objects", ModelUpdater.ObjectNames(model));
             output.Json.Writer.WriteEndObject();
-            output.Json.Writer.WriteBoolean("allObjectsRead", log.ErrorCount == 0);
+            output.Json.WriteObjectNames("leftOut", leftOut);
+            output.Json.WriteStrings("notSupported", notSupported);
+            output.Json.Writer.WriteBoolean("allObjectsRead", log.ErrorCount == 0 && leftOut.Count == 0 && notSupported.Count == 0);
         }
 
         output.End();
         return 0;
+    }
+
+    /// <summary>
+    /// The chosen objects that are not in the model, as update writes them: the ones whose names are not supported,
+    /// and the ones left out because they could not be read.
+    /// </summary>
+    private static void WriteLeftOut(TextWriter text, List<string> notSupported, List<string> leftOut)
+    {
+        foreach(var name in leftOut)
+            text.WriteLine($"   left out: {name}");
+
+        foreach(var record in notSupported)
+            text.WriteLine("   not supported: " + record);
     }
 
     /// <summary>
@@ -264,6 +329,12 @@ internal static class ModelCommands
         var sqlite = parsed.Value("--sqlite");
         if(sqlite != null)
         {
+            if(string.IsNullOrWhiteSpace(sqlite))
+            {
+                error = "Give the SQLite file: --sqlite <file>.";
+                return null;
+            }
+
             if(parsed.HasValue("--server") || parsed.HasValue("--database") || parsed.HasValue("--user"))
             {
                 error = "--sqlite takes no --server, --database or --user.";

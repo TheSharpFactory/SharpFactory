@@ -4,6 +4,7 @@ using SF.Models;
 using SF.Tests;
 using System;
 using System.IO;
+using System.Text.Json;
 using Xunit;
 #endregion
 
@@ -18,6 +19,13 @@ public sealed class ModelCommandsTests
 CREATE TABLE Region (Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL);
 CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id), Name TEXT);
 CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
+";
+
+    //Odd has a column that cannot become a C# name, Café a name with a character that is not supported
+    private const string _unsupportedScript = @"
+CREATE TABLE Good (Id INTEGER PRIMARY KEY);
+CREATE TABLE Odd (Id INTEGER PRIMARY KEY, ""_"" TEXT);
+CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
 ";
 
     [Fact]
@@ -148,6 +156,117 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
         }
     }
 
+    //as the app's Build step, objects that are not supported are left out; the command line says which
+    [Fact]
+    public void NewLeavesOutTheChosenObjectsThatAreNotSupportedAndSaysWhich()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
+            var file = folder.Combine("odd.edmj");
+
+            var result = Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.good,main.odd,main.café", "--json");
+
+            Assert.True(result.ExitCode == 0, result.Error);
+            using(var json = JsonDocument.Parse(result.Output))
+            {
+                var root = json.RootElement;
+                Assert.False(root.GetProperty("allObjectsRead").GetBoolean());
+                Assert.Equal(0, root.GetProperty("leftOut").GetArrayLength());
+                var notSupported = root.GetProperty("notSupported");
+                Assert.Equal(2, notSupported.GetArrayLength());
+                Assert.StartsWith("Tables: Main.Café (", notSupported[0].GetString(), StringComparison.Ordinal);
+                Assert.StartsWith("Tables: Main.Odd (", notSupported[1].GetString(), StringComparison.Ordinal);
+            }
+
+            var model = Assert.Single(Load(file).Models);
+            Assert.Equal(new[] { "Tables: Main.Good" }, ModelUpdater.ObjectNames(model).ToArray());
+        }
+    }
+
+    [Fact]
+    public void NewWithOnlyObjectsThatAreNotSupportedWritesNothing()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
+            var file = folder.Combine("odd.edmj");
+
+            var result = Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.odd");
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("not supported: Tables: Main.Odd (", result.Error, StringComparison.Ordinal);
+            Assert.Contains("None of the chosen objects can be used", result.Error, StringComparison.Ordinal);
+            Assert.False(File.Exists(file));
+        }
+    }
+
+    [Fact]
+    public void NewWithAllOnADatabaseOfObjectsThatAreNotSupportedListsThemAndWritesNothing()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "cafe.db", "CREATE TABLE \"Café\" (Id INTEGER PRIMARY KEY);");
+            var file = folder.Combine("cafe.edmj");
+
+            var result = Cli.Run(folder, "new", file, "Cafe", "--sqlite", database, "--all");
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("not supported: Tables: Main.Café (", result.Error, StringComparison.Ordinal);
+            Assert.Contains("None of the chosen objects can be used", result.Error, StringComparison.Ordinal);
+            Assert.False(File.Exists(file));
+        }
+    }
+
+    //St is in the model, then gains a column of type ANY: the reader leaves it out, and naming it lists it once
+    [Fact]
+    public void UpdateListsAModelObjectThatIsNotSupportedOnceWhenItIsNamed()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "strict.db", "CREATE TABLE Keep (Id INTEGER PRIMARY KEY); CREATE TABLE St (Id INTEGER PRIMARY KEY) STRICT;");
+            var file = folder.Combine("strict.edmj");
+            Assert.Equal(0, Cli.Run(folder, "new", file, "Strict", "--sqlite", database, "--all").ExitCode);
+            ExistingCommandsTests.RunSql(database, "ALTER TABLE St ADD COLUMN x ANY;");
+
+            var result = Cli.Run(folder, "update", file, "--check", "--add", "main.st", "--json");
+
+            using(var json = JsonDocument.Parse(result.Output))
+            {
+                var notSupported = json.RootElement.GetProperty("models")[0].GetProperty("notSupported");
+                Assert.Equal(1, notSupported.GetArrayLength());
+                Assert.StartsWith("Tables: Main.St (", notSupported[0].GetString(), StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void UpdateAddOfAnObjectThatIsNotSupportedSaysSoAndChangesNothing()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
+            var file = folder.Combine("odd.edmj");
+            Assert.Equal(0, Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.good").ExitCode);
+            var before = File.ReadAllText(file);
+
+            var result = Cli.Run(folder, "update", file, "--add", "main.odd,main.café", "--json");
+
+            Assert.True(result.ExitCode == 0, result.Error);
+            using(var json = JsonDocument.Parse(result.Output))
+            {
+                var model = json.RootElement.GetProperty("models")[0];
+                Assert.Equal(0, model.GetProperty("added").GetArrayLength());
+                var notSupported = model.GetProperty("notSupported");
+                Assert.Equal(2, notSupported.GetArrayLength());
+                Assert.StartsWith("Tables: Main.Café (", notSupported[0].GetString(), StringComparison.Ordinal);
+                Assert.StartsWith("Tables: Main.Odd (", notSupported[1].GetString(), StringComparison.Ordinal);
+            }
+
+            Assert.Equal(before, File.ReadAllText(file));
+        }
+    }
+
     [Fact]
     public void AddRefusesANameTheFileHasAndAnotherDatabaseType()
     {
@@ -191,6 +310,8 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
     [InlineData("--sqlite", "DB", "--all", "--objects")]
     [InlineData("--sqlite", "DB", "--all", "--bogus")]
     [InlineData("--sqlite", "DB", "--all", "extra")]
+    [InlineData("--sqlite", " ", "--all")]
+    [InlineData("--sqlite", "DB", "--objects", ",")]
     public void AddWithWrongOptionsIsAUsageErrorAndWritesNothing(params string[] options)
     {
         using(var folder = new TestFolder())

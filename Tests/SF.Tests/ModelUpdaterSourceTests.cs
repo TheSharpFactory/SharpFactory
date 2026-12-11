@@ -115,7 +115,7 @@ public sealed class ModelUpdaterSourceTests
             throw new NotSupportedException();
         }
 
-        public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log)
+        public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log, List<string> notSupported)
         {
             throw new NotSupportedException();
         }

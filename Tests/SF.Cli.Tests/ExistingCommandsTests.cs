@@ -125,6 +125,7 @@ CREATE TABLE Other (Id INTEGER PRIMARY KEY);
     [InlineData("update", "FILE", "--model", "Nope")]
     [InlineData("update", "FILE", "--model", "Shop", "--model", "Shop")]
     [InlineData("update", "FILE", "--bogus")]
+    [InlineData("update", "FILE", "--add", ",")]
     [InlineData("info", "FILE", "extra")]
     [InlineData("info")]
     [InlineData("generate", "FILE")]

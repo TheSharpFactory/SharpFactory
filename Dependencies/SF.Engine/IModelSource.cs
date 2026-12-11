@@ -29,9 +29,10 @@ public interface IModelSource
     DBObjectCategoryCollection ReadForUpdate(Model model);
 
     /// <summary>
-    /// Builds a new model from the selected database objects.
+    /// Builds a new model from the selected database objects. The objects left out because their names are not
+    /// supported go to <paramref name="notSupported"/> when it is given (the caller reports them), otherwise to the log.
     /// </summary>
-    Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log);
+    Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log, List<string> notSupported);
 
     /// <summary>
     /// Rebuilds an existing model from the selected database objects.

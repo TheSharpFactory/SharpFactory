@@ -215,7 +215,7 @@ internal sealed class ObjectDetails
             text.WriteLine($"{_indent}primary key: {JoinOrNone(PrimaryKey)}");
             text.WriteLine($"{_indent}columns:");
             foreach(var p in Columns)
-                text.WriteLine(_indent + _indent + DescribeColumn(p));
+                text.WriteLine(_indent + _indent + DescribeColumn(p, true));
 
             text.WriteLine($"{_indent}navigation properties: {JoinOrNone(NavigationProperties)}");
             text.WriteLine($"{_indent}unique keys: {JoinOrNone(UniqueKeys)}");
@@ -226,7 +226,7 @@ internal sealed class ObjectDetails
         {
             text.WriteLine($"{_indent}parameters:{(Parameters.Count == 0 ? " none" : "")}");
             foreach(var p in Parameters)
-                text.WriteLine(_indent + _indent + DescribeColumn(p));
+                text.WriteLine(_indent + _indent + DescribeColumn(p, false));
         }
 
         text.WriteLine($"{_indent}returns: {Returns}");
@@ -235,7 +235,7 @@ internal sealed class ObjectDetails
 
         text.WriteLine($"{_indent}return columns:");
         foreach(var p in ReturnColumns)
-            text.WriteLine(_indent + _indent + DescribeColumn(p));
+            text.WriteLine(_indent + _indent + DescribeColumn(p, false));
     }
 
     /// <summary>
@@ -252,21 +252,25 @@ internal sealed class ObjectDetails
         if(HasKeys)
         {
             json.WriteStrings("primaryKey", PrimaryKey);
-            WriteColumns(json, "columns", Columns);
+            WriteColumns(json, "columns", Columns, true);
             json.WriteStrings("navigationProperties", NavigationProperties);
             json.WriteStrings("uniqueKeys", UniqueKeys);
         }
         else
         {
-            WriteColumns(json, "parameters", Parameters);
+            WriteColumns(json, "parameters", Parameters, false);
             writer.WriteString("returns", Returns);
-            WriteColumns(json, "returnColumns", ReturnColumns);
+            WriteColumns(json, "returnColumns", ReturnColumns, false);
         }
 
         writer.WriteEndObject();
     }
 
-    private void WriteColumns(JsonOutput json, string name, List<Property> columns)
+    /// <summary>
+    /// A table's or view's columns show the size in the store type, "nvarchar(50)", as the Models page's column grid
+    /// does; parameters and return columns show the store type alone and the size as maxLength, as its details do.
+    /// </summary>
+    private void WriteColumns(JsonOutput json, string name, List<Property> columns, bool entityColumns)
     {
         var writer = json.Writer;
         writer.WriteStartArray(name);
@@ -274,7 +278,10 @@ internal sealed class ObjectDetails
         {
             writer.WriteStartObject();
             writer.WriteString("name", p.N);
-            writer.WriteString("storeType", StoreType(p));
+            writer.WriteString("storeType", entityColumns ? StoreType(p) : p.ST);
+            if(!entityColumns && p.S.HasValue)
+                writer.WriteNumber("maxLength", p.S.Value);
+
             writer.WriteString("dotnetType", p.T);
             writer.WriteBoolean("nullable", p.Nul == YesOrNo.Yes);
             if(HasKeys)
@@ -296,11 +303,16 @@ internal sealed class ObjectDetails
 
     /// <summary>
     /// "Name: nvarchar(50) string, null, key, identity, computed, default (getdate())": the store and .NET types and
-    /// the notes the Models page shows.
+    /// the notes the Models page shows. A parameter or return column shows its store type alone and the size as
+    /// "max length 100", as the Models page's details do.
     /// </summary>
-    private string DescribeColumn(Property p)
+    private string DescribeColumn(Property p, bool entityColumn)
     {
-        var parts = new List<string> { $"{p.N}: {StoreType(p)} {p.T}", p.Nul == YesOrNo.Yes ? "null" : "not null" };
+        var storeType = entityColumn ? StoreType(p) : p.ST;
+        var parts = new List<string> { $"{p.N}: {storeType} {p.T}", p.Nul == YesOrNo.Yes ? "null" : "not null" };
+        if(!entityColumn && p.S.HasValue)
+            parts.Add($"max length {p.S.Value}");
+
         if(HasKeys && PrimaryKey.Contains(p.N))
             parts.Add("key");
 

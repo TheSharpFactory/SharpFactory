@@ -3,6 +3,18 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Fixes
+
+- **The command line says which chosen objects are not supported.** `new`, `add` and `update --add` leave out an
+  object whose names the code cannot use, as the app does, and now list it (`notSupported` in the JSON) instead of
+  only writing a progress line; `new` and `add` save nothing when none of the chosen objects can be used. `show`
+  writes a procedure's or function's columns with their store type alone (`int`, not `int(4)`) and the size apart,
+  as the Models page does. An empty `--sqlite` or `--objects` value is a usage error with a plain message.
+
+---
+
 ## 1.2.3.4 — 2026-12-11
 
 ### Changes

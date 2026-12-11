@@ -40,7 +40,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             Assert.Empty(notFound);
             Assert.Equal(2, ObjectSelection.CountSelected(categories));
 
-            var model = source.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance);
+            var model = source.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance, null);
 
             var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities;
             Assert.Single(entities);
@@ -126,7 +126,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
         var conInfo = SqliteModelBuilder.CreateConnectionInfo(path);
         var categories = ModelReaders.Instance.Read(conInfo);
         ObjectSelection.Select(categories, new List<string> { "Main.Region", "Main.Store", "Main.Old" }, true);
-        var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance);
+        var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance, null);
         var container = ModelBuilder.CreateContainer("ShopApp", "Dependencies", 4, true);
         container.Models.Add(model);
         return container;

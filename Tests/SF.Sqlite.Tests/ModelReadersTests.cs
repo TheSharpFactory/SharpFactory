@@ -107,7 +107,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
                 }
             }
 
-            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance);
+            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance, null);
 
             Assert.Equal(DatabaseKind.Sqlite, model.ConInfo.Kind);
             var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities;
@@ -125,7 +125,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var conInfo = new ConnectionInfo { Server = folder.Combine("missing.db"), Database = "missing", Kind = DatabaseKind.SqlServer };
 
-            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
+            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance, null);
             var updated = ModelReaders.Instance.Update(model, Defaults.DbCategories(), NullProgressLog.Instance, null);
 
             Assert.Equal(DatabaseKind.SqlServer, updated.ConInfo.Kind);
@@ -144,7 +144,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
             var thrown = (Microsoft.Data.Sqlite.SqliteException)null;
             try
             {
-                ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
+                ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance, null);
             }
             catch(Microsoft.Data.Sqlite.SqliteException ex)
             {

@@ -82,14 +82,15 @@ public sealed class ModelReaders : IModelSource
     }
 
     /// <summary>
-    /// Builds a model from the selected database objects. The objects left out as not supported are written to the log.
+    /// Builds a model from the selected database objects. The objects left out as not supported go to
+    /// <paramref name="notSupported"/> when it is given, otherwise to the log.
     /// </summary>
-    public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log)
+    public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log, List<string> notSupported)
     {
         if(IsSqlite(conInfo))
-            return SqliteModelBuilder.Populate(modelName, conInfo, layers, dbCategories, log, null);
+            return SqliteModelBuilder.Populate(modelName, conInfo, layers, dbCategories, log, notSupported);
 
-        return ModelBuilder.Populate(modelName, conInfo, layers, dbCategories, log);
+        return ModelBuilder.Populate(modelName, conInfo, layers, dbCategories, log, notSupported);
     }
 
     /// <summary>

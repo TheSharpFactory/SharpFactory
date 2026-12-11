@@ -16,7 +16,6 @@ namespace SF.Engine;
 /// </summary>
 public static class ModelUpdater
 {
-    private const string _procedures = "Procedures: ";
 
     public static ModelUpdateResult Update(ModelContainer modelContainer, Model model, IProgressLog log)
     {
@@ -34,7 +33,8 @@ public static class ModelUpdater
     /// <summary>
     /// The update with a change of objects, as the app's Choose objects step makes: the database objects named in
     /// <paramref name="add"/> come into the model and the ones in <paramref name="remove"/> leave it ("Schema.Name",
-    /// see <see cref="ObjectSelection"/>). A name that matches no database object is in the result's NotFound.
+    /// see <see cref="ObjectSelection"/>). A name that matches no database object is in the result's NotFound; a named
+    /// object that is not supported is left out, and its record is in the result's NotSupported.
     /// </summary>
     public static ModelUpdateResult Update(ModelContainer modelContainer, Model model, IProgressLog log, IModelSource source, IList<string> add, IList<string> remove)
     {
@@ -43,8 +43,11 @@ public static class ModelUpdater
         var beforeJson = ModelUtils.ToJson(model);
 
         var dbCategories = source == null ? ModelBuilder.ReadDatabaseObjectsForUpdate(model) : source.ReadForUpdate(model);
-        var notFound = ObjectSelection.Select(dbCategories, add, true);
-        notFound.AddRange(ObjectSelection.Select(dbCategories, remove, false));
+        var notFound = new List<string>();
+        var namedNotSupported = new List<string>();
+        SortNotFound(dbCategories, ObjectSelection.Select(dbCategories, add, true), notFound, namedNotSupported);
+        SortNotFound(dbCategories, ObjectSelection.Select(dbCategories, remove, false), notFound, namedNotSupported);
+        var chosen = ObjectSelection.SelectedNames(dbCategories);
 
         var notSupported = new List<string>();
         var updated = source == null ? ModelBuilder.Update(model, dbCategories, log, notSupported) : source.Update(model, dbCategories, log, notSupported);
@@ -54,13 +57,32 @@ public static class ModelUpdater
         var after = new HashSet<string>(ObjectNames(updated), StringComparer.OrdinalIgnoreCase);
         var result = new ModelUpdateResult { ModelName = updated.Name, Model = updated };
         result.NotFound.AddRange(notFound);
+        result.NotSupported.AddRange(namedNotSupported);
         foreach(var name in before)
         {
-            var record = FindNotSupportedRecord(name, notSupported);
+            var record = ObjectSelection.FindRecord(notSupported, name);
             if(record != null)
-                result.NotSupported.Add(record);
+            {
+                //a model object that is named to add or remove is already listed
+                if(!result.NotSupported.Contains(record))
+                    result.NotSupported.Add(record);
+            }
             else if(!after.Contains(name))
+            {
                 result.Removed.Add(name);
+            }
+        }
+
+        //the objects named to add that the builder left out as not supported
+        var beforeNames = new HashSet<string>(before, StringComparer.OrdinalIgnoreCase);
+        foreach(var name in chosen)
+        {
+            if(beforeNames.Contains(name) || after.Contains(name))
+                continue;
+
+            var record = ObjectSelection.FindRecord(notSupported, name);
+            if(record != null && !result.NotSupported.Contains(record))
+                result.NotSupported.Add(record);
         }
 
         result.IsChanged = !string.Equals(Canonical(beforeJson, model), Canonical(ModelUtils.ToJson(updated), updated), StringComparison.Ordinal);
@@ -104,21 +126,20 @@ public static class ModelUpdater
     }
 
     /// <summary>
-    /// The record of <paramref name="notSupported"/> about the model object <paramref name="name"/> (same category,
-    /// schema and name), or null. Only objects the model had are reported: the database's other unsupported objects
-    /// were never in it.
+    /// Puts each name of <paramref name="names"/> (names that match no object to choose) in
+    /// <paramref name="notSupported"/> as its record when the database has the object but its name is not supported,
+    /// otherwise in <paramref name="notFound"/>.
     /// </summary>
-    private static string FindNotSupportedRecord(string name, List<string> notSupported)
+    private static void SortNotFound(DBObjectCategoryCollection dbCategories, List<string> names, List<string> notFound, List<string> notSupported)
     {
-        //the model's names say "Procedures", the records "Stored procedures"
-        var recordName = name.StartsWith(_procedures, StringComparison.Ordinal) ? "Stored procedures: " + name.Substring(_procedures.Length) : name;
-        foreach(var record in notSupported)
+        foreach(var name in names)
         {
-            if(record.StartsWith(recordName + " (", StringComparison.Ordinal))
-                return record;
+            var record = ObjectSelection.FindRecordByName(dbCategories.NotSupported, name);
+            if(record == null)
+                notFound.Add(name);
+            else if(!notSupported.Contains(record))
+                notSupported.Add(record);
         }
-
-        return null;
     }
 
     /// <summary>
@@ -206,7 +227,7 @@ public sealed class ModelUpdateResult
     public List<string> NotFound { get; } = new List<string>();
 
     /// <summary>
-    /// The model's objects left out because their names are not supported:
+    /// The model's objects, and the objects named to add, left out because their names are not supported:
     /// "Tables: dbo.Odd (column '_' cannot become a C# name)".
     /// </summary>
     public List<string> NotSupported { get; } = new List<string>();
