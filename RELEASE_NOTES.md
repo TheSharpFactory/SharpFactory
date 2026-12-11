@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.3.4 — 2026-12-11
 
 ### The command line does everything the app does (SF-241)
 
