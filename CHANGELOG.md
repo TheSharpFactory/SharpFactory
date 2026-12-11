@@ -3,6 +3,19 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **The command line does everything the app does.** `sharpfactory` can now make a model file (`new`), add and
+  remove models, list a server's databases and a database's objects, show an object's columns, change the settings
+  and the layers, and bring objects into a model or take them out (`update --add`, `--remove`). Every command takes
+  `--json` for a script or an AI agent to read, `sync --files` lists the files a sync writes, and
+  `sharpfactory help <command>` explains each command's options. A SQL Server login's password comes from the
+  `SHARPFACTORY_PASSWORD` environment variable.
+
+---
+
 ## 1.2.3.3 — 2026-12-11
 
 ### Changes

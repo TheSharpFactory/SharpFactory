@@ -148,18 +148,47 @@ generated projects are never touched: only files that start with the Sharp Facto
 
 ## The command line
 
+`sharpfactory` does everything the app does, so a script, a build or an AI agent can make and keep a model file
+without the window. `sharpfactory help` lists the commands and `sharpfactory help <command>` shows one's options.
+
 ```
-sharpfactory sync <model.edmj> <solution.sln|.slnx> [--preview]
+sharpfactory new <model.edmj> <model name> <connection> <objects> [settings]
+sharpfactory add <model.edmj> <model name> <connection> <objects>
+sharpfactory remove <model.edmj> <model name>
+sharpfactory databases --server <name> [--user <login>]
+sharpfactory objects <model.edmj> [--model <name>] [--available]     (or: objects <connection>)
+sharpfactory show <model.edmj> <Schema.Name> [--model <name>]
+sharpfactory settings <model.edmj> [settings]
+sharpfactory layers <model.edmj> [--model <name>] [--layer <key> --project <name> --namespace <name>]
+sharpfactory update <model.edmj> [--model <name>] [--add <Schema.Name,...>] [--remove <Schema.Name,...>] [--check]
+sharpfactory sync <model.edmj> <solution.sln|.slnx> [--preview] [--files]
 sharpfactory generate <model.edmj> <output folder>
-sharpfactory update <model.edmj> [--model <name>] [--check]
 sharpfactory info <model.edmj>
 sharpfactory --version
 ```
 
-`update` reads each model's objects again from its database and saves the file (objects the database no longer
-has drop out; new ones are not added). With `--check` it saves nothing and exits with 1 when a model would change,
-so a build can tell that the model is behind the database. `--version` prints one line, such as
-`sharpfactory 1.2.2.5`. Exit codes: 0 success, 1 failure, 2 usage error.
+- `<connection>` is `--sqlite <file>`, or `--server <name> --database <name>` with Windows authentication, plus
+  `--user <login>` for a SQL Server login. The login's password is read from the `SHARPFACTORY_PASSWORD`
+  environment variable, never from the command line.
+- `<objects>` is `--all`, or `--objects Sales.Customer,Sales.Order` (SQLite's schema is `Main`). `objects` with a
+  connection lists what a database has; `objects <model.edmj> --available` marks what the model has.
+- `new` makes the file and its first model, with the settings of the app's first step: `--root-namespace`,
+  `--dependencies-folder`, `--indent`, `--root-namespace-in-project-names yes|no`. `settings` also sets
+  `--system-text-json`, `--optimize-json` and `--dotnet 10|11`.
+- `update` reads each model again from its database and saves the file: objects the database no longer has drop
+  out, `--add` brings objects in and `--remove` takes them out. With `--check` it saves nothing and exits with 1
+  when a model would change, so a build can tell that the model is behind the database.
+- Every command takes `--json`: the result is one JSON object on standard output and the progress goes to standard
+  error. Errors are text on standard error.
+
+Exit codes: 0 success, 1 failure, 2 usage error (a wrong command line or a missing model file). A command that fails
+does not save the model file (`generate` and `sync` can stop after writing some files). For example, from a SQLite
+database to a solution that builds:
+
+```
+sharpfactory new shop.edmj Shop --sqlite shop.db --all --root-namespace ShopApp
+sharpfactory sync shop.edmj ShopApp/ShopApp.slnx
+```
 
 ## Building
 
@@ -168,6 +197,7 @@ dotnet build SF.slnx
 dotnet test Tests/SF.Tests/SF.Tests.csproj
 dotnet test Tests/SF.App.Tests/SF.App.Tests.csproj
 dotnet test Tests/SF.Sqlite.Tests/SF.Sqlite.Tests.csproj
+dotnet test Tests/SF.Cli.Tests/SF.Cli.Tests.csproj
 dotnet run --project App/SF.App
 ```
 
@@ -191,7 +221,7 @@ byte-identical), `PLAN.md` the app's design, `BACKLOG.md` the open work, `RELEAS
 | `Dependencies/SF.Db`, `SF.Utils`, `SF.Models` | The schema reader, the model and its `.edmj` file |
 | `Dependencies/SF.Sqlite` | The SQLite schema reader and model update, and `ModelReaders`, which picks the SQL Server or SQLite reader |
 | `Tools/` | Regression tools: `SF.GenCheck`, `SF.SchemaCheck` |
-| `Tests/` | Engine tests and headless UI tests |
+| `Tests/` | Engine tests, command line tests and headless UI tests |
 
 The website, thesharpfactory.com, is a static site in its own repository, `TheSharpFactory/website` (private).
 

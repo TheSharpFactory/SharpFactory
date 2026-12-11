@@ -11,8 +11,8 @@ namespace SF.Sqlite;
 
 /// <summary>
 /// The database readers of the app and the command line: every call goes to the SQLite code when the connection's Kind
-/// is Sqlite, and to <see cref="ModelBuilder"/> (SQL Server) otherwise. <see cref="Instance"/> is the update source
-/// (<see cref="IModelSource"/>) for <see cref="ModelUpdater"/>.
+/// is Sqlite, and to <see cref="ModelBuilder"/> (SQL Server) otherwise. <see cref="Instance"/> is the
+/// <see cref="IModelSource"/> both of them use.
 /// </summary>
 public sealed class ModelReaders : IModelSource
 {
@@ -26,7 +26,7 @@ public sealed class ModelReaders : IModelSource
     /// Checks that the database can be reached: SQL Server's connection test, or for SQLite that the file opens as a
     /// SQLite database. <paramref name="reason"/> says why it cannot, otherwise it is null.
     /// </summary>
-    public static bool ValidateConnection(ConnectionInfo conInfo, out string reason)
+    public bool ValidateConnection(ConnectionInfo conInfo, out string reason)
     {
         if(!IsSqlite(conInfo))
             return DbModelUtils.ValidateConnectionInfo(conInfo, out reason);
@@ -62,7 +62,7 @@ public sealed class ModelReaders : IModelSource
     /// <summary>
     /// Reads the database's objects, for the user to choose from.
     /// </summary>
-    public static DBObjectCategoryCollection Read(ConnectionInfo conInfo)
+    public DBObjectCategoryCollection Read(ConnectionInfo conInfo)
     {
         if(IsSqlite(conInfo))
             return SqliteModelBuilder.ReadDatabaseObjects(conInfo.Server);
@@ -84,7 +84,7 @@ public sealed class ModelReaders : IModelSource
     /// <summary>
     /// Builds a model from the selected database objects. The objects left out as not supported are written to the log.
     /// </summary>
-    public static Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log)
+    public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log)
     {
         if(IsSqlite(conInfo))
             return SqliteModelBuilder.Populate(modelName, conInfo, layers, dbCategories, log, null);

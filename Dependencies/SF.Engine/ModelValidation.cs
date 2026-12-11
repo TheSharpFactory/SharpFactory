@@ -75,6 +75,21 @@ public static class ModelValidation
     }
 
     /// <summary>
+    /// The rules for a model added to <paramref name="modelContainer"/> (null for a new file, whose root namespace is
+    /// <paramref name="rootNamespace"/>; an existing file's own is used otherwise): the name and connection rules, and
+    /// a name that is not the root namespace. Empty when everything is valid.
+    /// </summary>
+    public static List<string> ValidateNewModel(ModelContainer modelContainer, string rootNamespace, string modelName, ConnectionInfo conInfo)
+    {
+        var result = ValidateDbInfo(modelContainer, modelName, conInfo, true);
+        var root = modelContainer == null ? rootNamespace : modelContainer.CommonSettings.RootNamespace;
+        if(IsRootNamespace(root, modelName))
+            result.Insert(0, ModelNameIsRootNamespace);
+
+        return result;
+    }
+
+    /// <summary>
     /// A model file holds one database type: adds a message when another model of the file has a different one.
     /// </summary>
     private static void AddKindMessage(List<string> result, ModelContainer modelContainer, string modelName, DatabaseKind kind)
@@ -236,11 +251,15 @@ public static class ModelValidation
         if(modelContainer == null)
             return null;
 
-        var rootNamespace = modelContainer.CommonSettings.RootNamespace;
-        if(!string.IsNullOrWhiteSpace(rootNamespace) && string.CompareOrdinal(modelName, rootNamespace) == 0)
+        if(IsRootNamespace(modelContainer.CommonSettings.RootNamespace, modelName))
             return ModelNameIsRootNamespace;
 
         return null;
+    }
+
+    private static bool IsRootNamespace(string rootNamespace, string modelName)
+    {
+        return !string.IsNullOrWhiteSpace(rootNamespace) && string.CompareOrdinal(modelName, rootNamespace) == 0;
     }
 
     /// <summary>

@@ -27,7 +27,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var path = SqliteTestDatabase.Create(folder, "valid.db", _script);
 
-            var isValid = ModelReaders.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
+            var isValid = ModelReaders.Instance.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
 
             Assert.True(isValid);
             Assert.Null(reason);
@@ -41,7 +41,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var path = folder.Combine("missing.db");
 
-            var isValid = ModelReaders.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
+            var isValid = ModelReaders.Instance.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
 
             Assert.False(isValid);
             Assert.Equal("The SQLite file does not exist.", reason);
@@ -54,7 +54,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
     {
         var conInfo = new ConnectionInfo { Server = "  ", Database = "x", Kind = DatabaseKind.Sqlite };
 
-        var isValid = ModelReaders.ValidateConnection(conInfo, out var reason);
+        var isValid = ModelReaders.Instance.ValidateConnection(conInfo, out var reason);
 
         Assert.False(isValid);
         Assert.Equal("The SQLite file does not exist.", reason);
@@ -68,7 +68,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
             var path = folder.Combine("text.db");
             File.WriteAllText(path, "This is not a database, just some text that is longer than a SQLite header would be, to be sure it is read as a file.");
 
-            var isValid = ModelReaders.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
+            var isValid = ModelReaders.Instance.ValidateConnection(SqliteModelBuilder.CreateConnectionInfo(path), out var reason);
 
             Assert.False(isValid);
             Assert.False(string.IsNullOrWhiteSpace(reason));
@@ -82,7 +82,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var path = SqliteTestDatabase.Create(folder, "read.db", _script);
 
-            var categories = ModelReaders.Read(SqliteModelBuilder.CreateConnectionInfo(path));
+            var categories = ModelReaders.Instance.Read(SqliteModelBuilder.CreateConnectionInfo(path));
 
             var main = categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("Main");
             Assert.True(main.Objects.Contains("Region"));
@@ -97,7 +97,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var path = SqliteTestDatabase.Create(folder, "populate.db", _script);
             var conInfo = SqliteModelBuilder.CreateConnectionInfo(path);
-            var categories = ModelReaders.Read(conInfo);
+            var categories = ModelReaders.Instance.Read(conInfo);
             foreach(var category in categories)
             {
                 foreach(var schema in category.Schemas)
@@ -107,7 +107,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
                 }
             }
 
-            var model = ModelReaders.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance);
+            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance);
 
             Assert.Equal(DatabaseKind.Sqlite, model.ConInfo.Kind);
             var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities;
@@ -125,7 +125,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
         {
             var conInfo = new ConnectionInfo { Server = folder.Combine("missing.db"), Database = "missing", Kind = DatabaseKind.SqlServer };
 
-            var model = ModelReaders.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
+            var model = ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
             var updated = ModelReaders.Instance.Update(model, Defaults.DbCategories(), NullProgressLog.Instance, null);
 
             Assert.Equal(DatabaseKind.SqlServer, updated.ConInfo.Kind);
@@ -144,7 +144,7 @@ CREATE TABLE Store (Id INTEGER PRIMARY KEY, RegionId INT REFERENCES Region (Id))
             var thrown = (Microsoft.Data.Sqlite.SqliteException)null;
             try
             {
-                ModelReaders.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
+                ModelReaders.Instance.Populate("Shop", conInfo, Defaults.ModelLayers(), Defaults.DbCategories(), NullProgressLog.Instance);
             }
             catch(Microsoft.Data.Sqlite.SqliteException ex)
             {

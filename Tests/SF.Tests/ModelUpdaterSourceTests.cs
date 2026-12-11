@@ -3,6 +3,7 @@ using SF.Common.Logging;
 using SF.Engine;
 using SF.Models;
 using SF.Utils;
+using System;
 using System.Collections.Generic;
 using Xunit;
 #endregion
@@ -62,6 +63,23 @@ public sealed class ModelUpdaterSourceTests
         Assert.Empty(result.Removed);
     }
 
+    //the names to add and remove choose among the objects read once; the ones the database does not have come back
+    [Fact]
+    public void UpdateWithNamesReadsOnceAndReportsTheNamesNotFound()
+    {
+        var container = Fixtures.LoadCoverage();
+        var model = container.Models[0];
+        var source = new FakeSource(DropFirstTable(model));
+
+        var result = ModelUpdater.Update(container, model, new NullProgressLog(), source, new List<string> { "dbo.Nope" }, new List<string> { "dbo.Gone" });
+
+        Assert.Equal(1, source.ReadCalls);
+        Assert.Equal(1, source.UpdateCalls);
+        Assert.Same(source.ReadCategories, source.UpdatedCategories);
+        Assert.Equal(new List<string> { "dbo.Nope", "dbo.Gone" }, result.NotFound);
+        Assert.Same(source.Returned, container.Models[0]);
+    }
+
     private static Model DropFirstTable(Model model)
     {
         var clone = model.Clone();
@@ -82,19 +100,38 @@ public sealed class ModelUpdaterSourceTests
         public int UpdateCalls { get; private set; }
         public Model ReadModel { get; private set; }
         public Model UpdatedModel { get; private set; }
+        public DBObjectCategoryCollection ReadCategories { get; } = new DBObjectCategoryCollection();
+        public DBObjectCategoryCollection UpdatedCategories { get; private set; }
         public string NotSupportedRecord { get; set; }
+
+        public bool ValidateConnection(ConnectionInfo conInfo, out string reason)
+        {
+            reason = null;
+            return true;
+        }
+
+        public DBObjectCategoryCollection Read(ConnectionInfo conInfo)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Model Populate(string modelName, ConnectionInfo conInfo, ModelLayers layers, DBObjectCategoryCollection dbCategories, IProgressLog log)
+        {
+            throw new NotSupportedException();
+        }
 
         public DBObjectCategoryCollection ReadForUpdate(Model model)
         {
             ReadCalls++;
             ReadModel = model;
-            return new DBObjectCategoryCollection();
+            return ReadCategories;
         }
 
         public Model Update(Model currentModel, DBObjectCategoryCollection dbCategories, IProgressLog log, List<string> notSupported)
         {
             UpdateCalls++;
             UpdatedModel = currentModel;
+            UpdatedCategories = dbCategories;
             if(NotSupportedRecord != null)
                 notSupported.Add(NotSupportedRecord);
 

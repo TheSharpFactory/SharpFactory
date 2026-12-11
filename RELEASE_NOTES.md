@@ -5,6 +5,37 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### The command line does everything the app does (SF-241)
+
+Changes
+- New commands, so a script or an AI agent can make and keep a model file without the window (the user,
+  2026-12-11): `new` (the file and its first model, with the first step's settings), `add`, `remove`, `databases`,
+  `objects` (a model's objects; `--available` marks them among the database's; with a connection instead of a file,
+  a database's objects before there is a model), `show` (an object's C# name, keys, columns, parameters and
+  returns, as the Models page), `settings` (every common setting and the .NET version), `layers` (keys such as
+  `entities` and `repository-common`), and `update --add`/`--remove` (the Choose objects step; a model is never
+  emptied).
+- Every command takes `--json`: one JSON object on standard output, the progress on standard error, and on failure
+  a text error and no JSON. `sync --files` lists each file added, changed or deleted. `sharpfactory help <command>`
+  and `<command> --help` show a command's options; the usage comes from the same text.
+- Options are read by one parser (`CommandArgs`): they may come anywhere after the command, an unknown option, a
+  value option without its value or given twice, or an extra argument is a usage error (2) and runs nothing. A SQL
+  Server login's password is read from `SHARPFACTORY_PASSWORD`, never from the command line.
+- The engine gives the app and the command line the same steps: `IModelSource` has the five reader steps
+  (`ModelReaders.Instance`), `ObjectSelection` chooses objects by "Schema.Name", `ModelUpdater.Update(..., add,
+  remove)` reports the names it did not find, `ModelValidation.ValidateNewModel` holds the Add wizard's rules, and
+  `LayerCatalog` moved from the app to `SF.Engine`. The app behaves as before.
+- Tests: `Tests/SF.Cli.Tests` runs the command line in process against SQLite files and, where
+  `SHARPFACTORY_DOCS_DB` is set (CI on Linux), against SQL Server; one test goes from a SQLite database to a
+  solution that `dotnet build` builds, with the command line alone. Tests in CI: SF.Cli.Tests 89 (4 on SQL
+  Server), SF.Tests 215, SF.Sqlite.Tests 267, SF.App.Tests 148.
+- Plan and work: five waves, every line reviewed, and a Sonnet 5.5 review of each wave whose findings were fact
+  checked before any was taken.
+
+---
+
 ## 1.2.3.3 — 2026-12-11
 
 ### SQLite support (SF-240)

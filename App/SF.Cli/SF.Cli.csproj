@@ -11,6 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SF.Cli.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Common\SF.Common\SF.Common.csproj" />
     <ProjectReference Include="..\..\Dependencies\SF.Engine\SF.Engine.csproj" />
     <ProjectReference Include="..\..\Dependencies\SF.Models\SF.Models.csproj" />

@@ -14,15 +14,12 @@ using System.IO;
 namespace SF.Cli;
 
 /// <summary>
-/// The Sharp Factory from the command line.
-///   sharpfactory sync &lt;model.edmj&gt; &lt;solution.sln|.slnx&gt; [--preview]
-///   sharpfactory generate &lt;model.edmj&gt; &lt;output folder&gt;
-///   sharpfactory update &lt;model.edmj&gt; [--model &lt;name&gt;] [--check]
-///   sharpfactory info &lt;model.edmj&gt;
-///   sharpfactory --version (or version)
+/// The Sharp Factory from the command line: everything the app does, for scripts, builds and agents. The commands
+/// and their options are in <see cref="CommandHelp"/> ("sharpfactory help", "sharpfactory help &lt;command&gt;").
 /// Exit code: 0 success, 1 failure (or, for update --check, a model that would change), 2 usage error (an unknown
 /// command or argument, a missing model file).
-/// Progress goes to standard output; errors and the usage go to standard error.
+/// Results and progress go to standard output (with --json: the result as JSON, the progress on standard error);
+/// errors and the usage go to standard error.
 /// </summary>
 internal static class Program
 {
@@ -49,8 +46,33 @@ internal static class Program
         if(args.Length < 1)
             return Usage();
 
-        switch(args[0].ToLowerInvariant())
+        var command = args[0].ToLowerInvariant();
+        var json = HasFlag(args, Output.JsonFlag);
+        if(command == "help" || command == "--help" || command == "-h")
+            return Help(args, json);
+
+        //"sharpfactory add --help": the command's help, whatever else is on the line
+        if(CommandHelp.Find(command) != null && (HasFlag(args, "--help") || HasFlag(args, "-h")))
+            return WriteHelp(new List<CommandHelp> { CommandHelp.Find(command) }, json);
+
+        switch(command)
         {
+            case "new":
+                return ModelCommands.New(args);
+            case "add":
+                return ModelCommands.Add(args);
+            case "remove":
+                return ModelCommands.Remove(args);
+            case "databases":
+                return ModelCommands.Databases(args);
+            case "objects":
+                return FileCommands.Objects(args);
+            case "show":
+                return FileCommands.Show(args);
+            case "settings":
+                return FileCommands.Settings(args);
+            case "layers":
+                return FileCommands.Layers(args);
             case "sync":
                 return Sync(args);
             case "generate":
@@ -59,32 +81,105 @@ internal static class Program
                 return Update(args);
             case "info":
                 return Info(args);
-            case "help":
-            case "--help":
-            case "-h":
-                WriteUsage(Console.Out);
-                return 0;
             case "version":
             case "--version":
-                Console.Out.WriteLine($"sharpfactory {Version()}");
+                if(!json)
+                {
+                    Console.Out.WriteLine($"sharpfactory {Version()}");
+                    return 0;
+                }
+
+                using(var output = new JsonOutput())
+                {
+                    output.Writer.WriteString("version", Version());
+                    output.End();
+                }
+
                 return 0;
             default:
+                Console.Error.WriteLine($"Unknown command: {args[0]}");
                 return Usage();
         }
     }
 
+    /// <summary>
+    /// sharpfactory help [&lt;command&gt;] [--json]: the usage on standard output, or everything about one command.
+    /// </summary>
+    private static int Help(string[] args, bool json)
+    {
+        var name = (string)null;
+        for(var i = 1; i < args.Length; i++)
+        {
+            if(!string.Equals(args[i], Output.JsonFlag, StringComparison.OrdinalIgnoreCase))
+                name ??= args[i];
+        }
+
+        if(name == null)
+        {
+            if(json)
+                return WriteHelp(CommandHelp.GetAll(), true);
+
+            CommandHelp.WriteUsage(Console.Out, Version());
+            return 0;
+        }
+
+        var help = CommandHelp.Find(name);
+        if(help == null)
+        {
+            Console.Error.WriteLine($"Unknown command: {name}");
+            return Usage();
+        }
+
+        return WriteHelp(new List<CommandHelp> { help }, json);
+    }
+
+    /// <summary>
+    /// The commands' help as text, or with <paramref name="json"/> as { "version", "commands": [...] }.
+    /// </summary>
+    private static int WriteHelp(List<CommandHelp> commands, bool json)
+    {
+        if(!json)
+        {
+            foreach(var help in commands)
+                help.Write(Console.Out);
+
+            return 0;
+        }
+
+        using(var output = new JsonOutput())
+        {
+            output.Writer.WriteString("version", Version());
+            output.Writer.WriteStartArray("commands");
+            foreach(var help in commands)
+                help.WriteJson(output);
+
+            output.Writer.WriteEndArray();
+            output.End();
+        }
+
+        return 0;
+    }
+
+    private static bool HasFlag(string[] args, string flag)
+    {
+        for(var i = 1; i < args.Length; i++)
+        {
+            if(string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
     private static int Sync(string[] args)
     {
-        if(args.Length < 3)
-            return Usage();
+        var parsed = CommandArgs.Parse(args, 2, 2, new[] { "--preview", "--files", Output.JsonFlag }, Array.Empty<string>());
+        if(parsed.Error != null)
+            return ArgumentError(parsed.Error);
 
-        var unknown = FindUnknownArgument(args, 2, "--preview", null);
-        if(unknown != null)
-            return UnknownArgument(unknown);
-
-        var modelFile = args[1];
-        var solutionPath = args[2];
-        var preview = HasFlag(args, "--preview");
+        var modelFile = parsed.At(0);
+        var solutionPath = parsed.At(1);
+        var preview = parsed.Has("--preview");
 
         if(!SolutionFile.IsSupported(solutionPath))
         {
@@ -103,37 +198,42 @@ internal static class Program
             return 1;
         }
 
-        //Optimize JSON: names given now are saved below, so they stay the same on the next run
-        var jsonNamesGiven = JsonNames.Assign(modelContainer);
-        var report = SolutionSync.Run(new SyncRequest { ModelContainer = modelContainer, SolutionPath = solutionPath, Preview = preview }, new ConsoleProgressLog());
-        if(!report.Success)
-            return 1;
-
-        PrintSummary(report);
-
-        if(!preview)
+        using(var output = Output.Create(parsed))
         {
-            SaveJsonNames(modelContainer, modelFile, jsonNamesGiven);
-            var settings = AppSettingsStore.Load();
-            AppSettingsStore.RecordSyncTarget(settings, modelFile, solutionPath);
-            AppSettingsStore.Save(settings);
-        }
+            //Optimize JSON: names given now are saved below, so they stay the same on the next run
+            var jsonNamesGiven = JsonNames.Assign(modelContainer);
+            var report = SolutionSync.Run(new SyncRequest { ModelContainer = modelContainer, SolutionPath = solutionPath, Preview = preview }, new ConsoleProgressLog(output.Progress));
+            if(!report.Success)
+                return 1;
 
-        return 0;
+            PrintSummary(report, output.Text, parsed.Has("--files"));
+
+            if(!preview)
+            {
+                SaveJsonNames(modelContainer, modelFile, jsonNamesGiven, output.Progress);
+                var settings = AppSettingsStore.Load();
+                AppSettingsStore.RecordSyncTarget(settings, modelFile, solutionPath);
+                AppSettingsStore.Save(settings);
+            }
+
+            if(output.Json != null)
+                WriteSyncJson(report, output.Json);
+
+            output.End();
+            return 0;
+        }
     }
 
     private static int Generate(string[] args)
     {
-        if(args.Length < 3)
-            return Usage();
+        var parsed = CommandArgs.Parse(args, 2, 2, new[] { Output.JsonFlag }, Array.Empty<string>());
+        if(parsed.Error != null)
+            return ArgumentError(parsed.Error);
 
-        var unknown = FindUnknownArgument(args, 2, null, null);
-        if(unknown != null)
-            return UnknownArgument(unknown);
-
-        var modelContainer = LoadModel(args[1]);
+        var modelFile = parsed.At(0);
+        var modelContainer = LoadModel(modelFile);
         if(modelContainer == null)
-            return LoadFailedCode(args[1]);
+            return LoadFailedCode(modelFile);
 
         var unsupported = ModelNameCheck.Find(modelContainer);
         if(unsupported.Count > 0)
@@ -149,58 +249,66 @@ internal static class Program
             return 1;
         }
 
-        var jsonNamesGiven = JsonNames.Assign(modelContainer);
-        var outputFolder = Path.GetFullPath(args[2]);
-        var host = new FolderProjectHost(outputFolder);
-        try
+        using(var output = Output.Create(parsed))
         {
-            GenerationRunner.Run(modelContainer, host, new ConsoleProgressLog());
-        }
-        catch(Exception ex)
-        {
-            LogManager.WriteErrorLog(ex, "Unable to generate", outputFolder);
-            Console.Error.WriteLine($"ERROR: generation stopped after {host.FilesWritten} files: {ex.Message}");
-            return 1;
-        }
+            var jsonNamesGiven = JsonNames.Assign(modelContainer);
+            var outputFolder = Path.GetFullPath(parsed.At(1));
+            var host = new FolderProjectHost(outputFolder);
+            try
+            {
+                GenerationRunner.Run(modelContainer, host, new ConsoleProgressLog(output.Progress));
+            }
+            catch(Exception ex)
+            {
+                LogManager.WriteErrorLog(ex, "Unable to generate", outputFolder);
+                Console.Error.WriteLine($"ERROR: generation stopped after {host.FilesWritten} files: {ex.Message}");
+                return 1;
+            }
 
-        Console.WriteLine($"Generated {host.FilesWritten} files into {outputFolder}");
-        SaveJsonNames(modelContainer, args[1], jsonNamesGiven);
-        return 0;
+            output.Text.WriteLine($"Generated {host.FilesWritten} files into {outputFolder}");
+            SaveJsonNames(modelContainer, modelFile, jsonNamesGiven, output.Progress);
+            if(output.Json != null)
+            {
+                output.Json.Writer.WriteString("folder", outputFolder);
+                output.Json.Writer.WriteNumber("files", host.FilesWritten);
+            }
+
+            output.End();
+            return 0;
+        }
     }
 
     /// <summary>
     /// Optimize JSON gave short names to new properties: the model file keeps them, so a property's name never changes.
     /// </summary>
-    private static void SaveJsonNames(ModelContainer modelContainer, string modelFile, int jsonNamesGiven)
+    private static void SaveJsonNames(ModelContainer modelContainer, string modelFile, int jsonNamesGiven, TextWriter progress)
     {
         if(jsonNamesGiven < 1)
             return;
 
         ModelUtils.Save(modelContainer, modelFile);
-        Console.WriteLine($"Saved {modelFile} with {jsonNamesGiven} new JSON names");
+        progress.WriteLine($"Saved {modelFile} with {jsonNamesGiven} new JSON names");
     }
 
     /// <summary>
-    /// Reads each model (or the one named with --model) again from its database and saves the file. With --check
-    /// nothing is saved: the exit code is 1 when a model would change, for a build that wants to know.
+    /// Reads each model (or the one named with --model) again from its database and saves the file. --add and --remove
+    /// name objects to bring into the model or take out of it, as the Update wizard's Choose objects step (one model).
+    /// With --check nothing is saved: the exit code is 1 when a model would change, for a build that wants to know.
     /// </summary>
     private static int Update(string[] args)
     {
-        if(args.Length < 2)
-            return Usage();
+        var parsed = CommandArgs.Parse(args, 1, 1, new[] { "--check", Output.JsonFlag }, new[] { "--model", "--add", "--remove" });
+        if(parsed.Error != null)
+            return ArgumentError(parsed.Error);
 
-        var unknown = FindUnknownArgument(args, 1, "--check", "--model");
-        if(unknown != null)
-            return UnknownArgument(unknown);
-
-        var modelFile = args[1];
-        var check = HasFlag(args, "--check");
-        var onlyModel = FlagValue(args, "--model");
+        var modelFile = parsed.At(0);
+        var check = parsed.Has("--check");
+        var onlyModel = parsed.Value("--model");
         var modelContainer = LoadModel(modelFile);
         if(modelContainer == null)
             return LoadFailedCode(modelFile);
 
-        var models = new List<Models.Model>();
+        var models = new List<Model>();
         foreach(var model in modelContainer.Models)
         {
             if(onlyModel == null || string.Equals(model.Name, onlyModel, StringComparison.OrdinalIgnoreCase))
@@ -213,61 +321,89 @@ internal static class Program
             return 2;
         }
 
-        var log = new ConsoleProgressLog();
-        var changed = 0;
-        foreach(var model in models)
+        var add = parsed.HasValue("--add") ? ModelCommands.SplitNames(parsed.Value("--add")) : new List<string>();
+        var remove = parsed.HasValue("--remove") ? ModelCommands.SplitNames(parsed.Value("--remove")) : new List<string>();
+        if(add.Count + remove.Count > 0 && models.Count > 1)
+            return ArgumentError("--add and --remove change one model: give --model <name>.");
+
+        using(var output = Output.Create(parsed))
         {
-            var errorsBefore = log.ErrorCount;
-            Console.WriteLine($"Updating {model.Name} from {DescribeSource(model.ConInfo)}");
-            var result = (ModelUpdateResult)null;
-            try
+            var log = new ConsoleProgressLog(output.Progress);
+            var changes = new List<ModelChange>();
+            foreach(var model in models)
             {
-                result = ModelUpdater.Update(modelContainer, model, log, ModelReaders.Instance);
+                var errorsBefore = log.ErrorCount;
+                output.Progress.WriteLine($"Updating {model.Name} from {DescribeSource(model.ConInfo)}");
+                var namesBefore = ModelUpdater.ObjectNames(model);
+                var result = (ModelUpdateResult)null;
+                try
+                {
+                    result = ModelUpdater.Update(modelContainer, model, log, ModelReaders.Instance, add, remove);
+                }
+                catch(Exception ex)
+                {
+                    LogManager.WriteErrorLog(ex, "Unable to update the model", model.Name);
+                    Console.Error.WriteLine($"ERROR: unable to read {model.Name} from {DescribeSource(model.ConInfo)}: {ex.Message}");
+                    return 1;
+                }
+
+                if(result.NotFound.Count > 0)
+                {
+                    Console.Error.WriteLine("Not in the database: " + string.Join(", ", result.NotFound) + ". Nothing was saved. The objects command with --available lists what it has.");
+                    return 1;
+                }
+
+                //the app's Choose objects step needs one object: a model is not emptied
+                if(remove.Count > 0 && ModelUpdater.ObjectNames(result.Model).Count == 0)
+                {
+                    Console.Error.WriteLine($"That would leave {model.Name} with no objects. Nothing was saved; the remove command takes a whole model out.");
+                    return 1;
+                }
+
+                var change = ModelChange.Create(result, namesBefore, remove, log.ErrorCount > errorsBefore);
+                change.WriteText(output.Text, Describe(result.Model));
+                changes.Add(change);
             }
-            catch(Exception ex)
+
+            if(log.ErrorCount > 0)
             {
-                LogManager.WriteErrorLog(ex, "Unable to update the model", model.Name);
-                Console.Error.WriteLine($"ERROR: unable to read {model.Name} from {DescribeSource(model.ConInfo)}: {ex.Message}");
+                Console.Error.WriteLine("ERROR: some objects could not be read, so the model file was not saved. The details are in the error log.");
                 return 1;
             }
 
-            Console.WriteLine($"   {result.ModelName}: {Describe(result.Model)}{(result.IsChanged ? "" : " (no changes)")}");
+            var changed = 0;
+            foreach(var change in changes)
+                changed += change.Result.IsChanged ? 1 : 0;
 
-            //an object the database could not describe is left out of the model: it is not gone from the database
-            var readFailed = log.ErrorCount > errorsBefore;
-            foreach(var removed in result.Removed)
-                Console.WriteLine(readFailed ? $"   left out: {removed}" : $"   no longer in the database: {removed}");
+            var saved = !check && changed > 0;
+            if(saved)
+            {
+                ModelUtils.Save(modelContainer, modelFile);
+                output.Text.WriteLine($"Saved {modelFile}");
+            }
+            else if(check && changed > 0)
+            {
+                output.Text.WriteLine($"{changed} of {models.Count} models would change (nothing was saved).");
+            }
+            else
+            {
+                output.Text.WriteLine("The model file is up to date.");
+            }
 
-            foreach(var record in result.NotSupported)
-                Console.WriteLine("   not supported: " + record);
+            if(output.Json != null)
+            {
+                output.Json.Writer.WriteBoolean("saved", saved);
+                output.Json.Writer.WriteBoolean("upToDate", changed == 0);
+                output.Json.Writer.WriteStartArray("models");
+                foreach(var change in changes)
+                    change.WriteJson(output.Json);
 
-            if(result.IsChanged)
-                changed++;
+                output.Json.Writer.WriteEndArray();
+            }
+
+            output.End();
+            return check && changed > 0 ? 1 : 0;
         }
-
-        if(log.ErrorCount > 0)
-        {
-            Console.Error.WriteLine("ERROR: some objects could not be read, so the model file was not saved. The details are in the error log.");
-            return 1;
-        }
-
-        if(check)
-        {
-            Console.WriteLine(changed == 0 ? "The model file is up to date." : $"{changed} of {models.Count} models would change (nothing was saved).");
-            return changed == 0 ? 0 : 1;
-        }
-
-        if(changed > 0)
-        {
-            ModelUtils.Save(modelContainer, modelFile);
-            Console.WriteLine($"Saved {modelFile}");
-        }
-        else
-        {
-            Console.WriteLine("The model file is up to date.");
-        }
-
-        return 0;
     }
 
     /// <summary>
@@ -275,46 +411,60 @@ internal static class Program
     /// </summary>
     private static int Info(string[] args)
     {
-        if(args.Length < 2)
-            return Usage();
+        var parsed = CommandArgs.Parse(args, 1, 1, new[] { Output.JsonFlag }, Array.Empty<string>());
+        if(parsed.Error != null)
+            return ArgumentError(parsed.Error);
 
-        var unknown = FindUnknownArgument(args, 1, null, null);
-        if(unknown != null)
-            return UnknownArgument(unknown);
-
-        var modelContainer = LoadModel(args[1]);
+        var modelFile = parsed.At(0);
+        var modelContainer = LoadModel(modelFile);
         if(modelContainer == null)
-            return LoadFailedCode(args[1]);
+            return LoadFailedCode(modelFile);
 
-        var settings = modelContainer.CommonSettings;
-        Console.WriteLine(Path.GetFullPath(args[1]));
-        Console.WriteLine($"   root namespace: {settings?.RootNamespace}, dependencies folder: {settings?.DependenciesFolder}, indent: {settings?.IndentSize}");
-        Console.WriteLine($"   {modelContainer.Models.Count} {(modelContainer.Models.Count == 1 ? "model" : "models")}");
-        foreach(var model in modelContainer.Models)
+        using(var output = Output.Create(parsed))
         {
-            var conInfo = model.ConInfo;
-            Console.WriteLine();
-            Console.WriteLine($"   {model.Name}");
-            if(conInfo?.Kind == DatabaseKind.Sqlite)
+            var text = output.Text;
+            var settings = modelContainer.CommonSettings;
+            text.WriteLine(Path.GetFullPath(modelFile));
+            text.WriteLine($"   root namespace: {settings?.RootNamespace}, dependencies folder: {settings?.DependenciesFolder}, indent: {settings?.IndentSize}");
+            text.WriteLine($"   {modelContainer.Models.Count} {(modelContainer.Models.Count == 1 ? "model" : "models")}");
+            foreach(var model in modelContainer.Models)
             {
-                Console.WriteLine($"      {DescribeSource(conInfo)}");
-            }
-            else
-            {
-                var signIn = conInfo?.DisableIntegratedSecurity == true ? $"SQL login {conInfo.User}" : "Windows authentication";
-                Console.WriteLine($"      {conInfo?.Server} / {conInfo?.Database} ({signIn})");
+                var conInfo = model.ConInfo;
+                text.WriteLine();
+                text.WriteLine($"   {model.Name}");
+                if(conInfo?.Kind == DatabaseKind.Sqlite)
+                {
+                    text.WriteLine($"      {DescribeSource(conInfo)}");
+                }
+                else
+                {
+                    var signIn = conInfo?.DisableIntegratedSecurity == true ? $"SQL login {conInfo.User}" : "Windows authentication";
+                    text.WriteLine($"      {conInfo?.Server} / {conInfo?.Database} ({signIn})");
+                }
+
+                text.WriteLine($"      {Describe(model)}");
             }
 
-            Console.WriteLine($"      {Describe(model)}");
+            if(output.Json != null)
+            {
+                output.Json.Writer.WriteString("file", Path.GetFullPath(modelFile));
+                output.Json.WriteSettings(settings);
+                output.Json.Writer.WriteStartArray("models");
+                foreach(var model in modelContainer.Models)
+                    output.Json.WriteModel(model);
+
+                output.Json.Writer.WriteEndArray();
+            }
+
+            output.End();
+            return 0;
         }
-
-        return 0;
     }
 
     /// <summary>
     /// Where a model reads from: "SQLite file D:\x.db", or "server / database" for SQL Server.
     /// </summary>
-    private static string DescribeSource(ConnectionInfo conInfo)
+    internal static string DescribeSource(ConnectionInfo conInfo)
     {
         if(conInfo?.Kind == DatabaseKind.Sqlite)
             return $"SQLite file {conInfo.Server}";
@@ -325,13 +475,13 @@ internal static class Program
     /// <summary>
     /// "14 tables, 2 views, 5 procedures, 4 functions, 2 sequences".
     /// </summary>
-    private static string Describe(Models.Model model)
+    internal static string Describe(Model model)
     {
-        return $"{Count(model, Models.CategoryNames.Entities, "table")}, {Count(model, Models.CategoryNames.Views, "view")}, " +
-            $"{Count(model, Models.CategoryNames.Procs, "procedure")}, {Count(model, Models.CategoryNames.Funcs, "function")}, {Count(model, Models.CategoryNames.Seqs, "sequence")}";
+        return $"{Count(model, CategoryNames.Entities, "table")}, {Count(model, CategoryNames.Views, "view")}, " +
+            $"{Count(model, CategoryNames.Procs, "procedure")}, {Count(model, CategoryNames.Funcs, "function")}, {Count(model, CategoryNames.Seqs, "sequence")}";
     }
 
-    private static string Count(Models.Model model, string category, string word)
+    private static string Count(Model model, string category, string word)
     {
         var found = model.Categories?.GetByName(category);
         var count = found == null ? 0 : found.Count;
@@ -339,59 +489,31 @@ internal static class Program
     }
 
     /// <summary>
-    /// The first argument after the command's <paramref name="positional"/> ones that it does not take; null when
-    /// there is none. A misspelled --preview or --check must not run the command for real.
+    /// A wrong command line: the problem (when there is one to say) and the usage on standard error, exit code 2.
     /// </summary>
-    /// <param name="flag">The option the command takes on its own, or null.</param>
-    /// <param name="valueOption">The option the command takes with a value after it, or null.</param>
-    private static string FindUnknownArgument(string[] args, int positional, string flag, string valueOption)
+    internal static int ArgumentError(string error)
     {
-        for(var i = 1 + positional; i < args.Length; i++)
-        {
-            if(flag != null && string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
-                continue;
+        if(!string.IsNullOrEmpty(error))
+            Console.Error.WriteLine(error);
 
-            if(valueOption != null && string.Equals(args[i], valueOption, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
-            {
-                i++;
-                continue;
-            }
-
-            return args[i];
-        }
-
-        return null;
-    }
-
-    private static int UnknownArgument(string argument)
-    {
-        Console.Error.WriteLine($"Unexpected argument: {argument}");
         return Usage();
     }
 
-    private static bool HasFlag(string[] args, string flag)
+    /// <summary>
+    /// The model of the file named <paramref name="name"/> (without regard to case), or null.
+    /// </summary>
+    internal static Model FindModel(ModelContainer modelContainer, string name)
     {
-        foreach(var arg in args)
+        foreach(var model in modelContainer.Models)
         {
-            if(string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static string FlagValue(string[] args, string flag)
-    {
-        for(var i = 0; i < args.Length - 1; i++)
-        {
-            if(string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
-                return args[i + 1];
+            if(string.Equals(model.Name, name, StringComparison.OrdinalIgnoreCase))
+                return model;
         }
 
         return null;
     }
 
-    private static Models.ModelContainer LoadModel(string modelFile)
+    internal static ModelContainer LoadModel(string modelFile)
     {
         if(!File.Exists(modelFile))
         {
@@ -409,30 +531,76 @@ internal static class Program
     /// <summary>
     /// A model file that is not there is a wrong argument (2); one that is there but cannot be read is a failure (1).
     /// </summary>
-    private static int LoadFailedCode(string modelFile)
+    internal static int LoadFailedCode(string modelFile)
     {
         return File.Exists(modelFile) ? 1 : 2;
     }
 
-    private static void PrintSummary(SyncReport report)
+    private static void PrintSummary(SyncReport report, TextWriter text, bool files)
     {
-        Console.WriteLine();
-        Console.WriteLine(report.IsPreview ? "Preview (nothing was written):" : "Done:");
-        Console.WriteLine($"   solution: {report.SolutionPath}{(report.SolutionCreated ? " (new)" : "")}");
-        Console.WriteLine($"   projects created: {report.ProjectsCreated.Count}, existing added: {report.ExistingProjectsAdded.Count}, moved: {report.ProjectsMoved.Count}, references added: {report.ReferencesAdded.Count}, updated: {report.ReferencesUpdated.Count}");
-        Console.WriteLine($"   files added: {report.CountFiles(SyncFileChangeKind.Added)}, changed: {report.CountFiles(SyncFileChangeKind.Changed)}, deleted: {report.CountFiles(SyncFileChangeKind.Deleted)}, unchanged: {report.UnchangedFileCount}");
+        text.WriteLine();
+        text.WriteLine(report.IsPreview ? "Preview (nothing was written):" : "Done:");
+        text.WriteLine($"   solution: {report.SolutionPath}{(report.SolutionCreated ? " (new)" : "")}");
+        text.WriteLine($"   projects created: {report.ProjectsCreated.Count}, existing added: {report.ExistingProjectsAdded.Count}, moved: {report.ProjectsMoved.Count}, references added: {report.ReferencesAdded.Count}, updated: {report.ReferencesUpdated.Count}");
+        text.WriteLine($"   files added: {report.CountFiles(SyncFileChangeKind.Added)}, changed: {report.CountFiles(SyncFileChangeKind.Changed)}, deleted: {report.CountFiles(SyncFileChangeKind.Deleted)}, unchanged: {report.UnchangedFileCount}");
 
         foreach(var outside in report.ProjectsOutsideSolution)
-            Console.WriteLine($"   outside the solution's folder, used where it is: {outside}");
+            text.WriteLine($"   outside the solution's folder, used where it is: {outside}");
 
         foreach(var moved in report.ProjectsMoved)
-            Console.WriteLine($"   moved: {moved}");
+            text.WriteLine($"   moved: {moved}");
 
         foreach(var framework in report.TargetFrameworksChanged)
-            Console.WriteLine($"   .NET version: {framework}");
+            text.WriteLine($"   .NET version: {framework}");
 
         foreach(var unmarked in report.UnmarkedFiles)
-            Console.WriteLine($"   not a Sharp Factory file (Sync will stop): {unmarked}");
+            text.WriteLine($"   not a Sharp Factory file (Sync will stop): {unmarked}");
+
+        if(!files)
+            return;
+
+        foreach(var change in report.FileChanges)
+            text.WriteLine($"   {ChangeWord(change.Kind)}: {change.RelativePath}");
+    }
+
+    private static void WriteSyncJson(SyncReport report, JsonOutput json)
+    {
+        var writer = json.Writer;
+        writer.WriteBoolean("preview", report.IsPreview);
+        writer.WriteString("solution", report.SolutionPath);
+        writer.WriteBoolean("solutionCreated", report.SolutionCreated);
+        json.WriteStrings("projectsCreated", report.ProjectsCreated);
+        json.WriteStrings("existingProjectsAdded", report.ExistingProjectsAdded);
+        json.WriteStrings("projectsMoved", report.ProjectsMoved);
+        json.WriteStrings("projectsOutsideSolution", report.ProjectsOutsideSolution);
+        json.WriteStrings("referencesAdded", report.ReferencesAdded);
+        json.WriteStrings("referencesUpdated", report.ReferencesUpdated);
+        json.WriteStrings("targetFrameworksChanged", report.TargetFrameworksChanged);
+        json.WriteStrings("unmarkedFiles", report.UnmarkedFiles);
+        writer.WriteNumber("unchangedFiles", report.UnchangedFileCount);
+        writer.WriteStartArray("files");
+        foreach(var change in report.FileChanges)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("path", change.RelativePath);
+            writer.WriteString("change", ChangeWord(change.Kind));
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static string ChangeWord(SyncFileChangeKind kind)
+    {
+        switch(kind)
+        {
+            case SyncFileChangeKind.Added:
+                return "added";
+            case SyncFileChangeKind.Deleted:
+                return "deleted";
+            default:
+                return "changed";
+        }
     }
 
     /// <summary>
@@ -440,7 +608,7 @@ internal static class Program
     /// </summary>
     private static int Usage()
     {
-        WriteUsage(Console.Error);
+        CommandHelp.WriteUsage(Console.Error, Version());
         return 2;
     }
 
@@ -450,45 +618,5 @@ internal static class Program
     private static string Version()
     {
         return typeof(Program).Assembly.GetName().Version.ToString();
-    }
-
-    private static void WriteUsage(TextWriter writer)
-    {
-        writer.WriteLine($"The Sharp Factory {Version()}");
-        writer.WriteLine("  sharpfactory sync <model.edmj> <solution.sln|.slnx> [--preview]");
-        writer.WriteLine("      Generates the model's code into the solution (created when missing). --preview writes nothing.");
-        writer.WriteLine("  sharpfactory generate <model.edmj> <output folder>");
-        writer.WriteLine("      Generates every file into a folder, one subfolder per project, without project files.");
-        writer.WriteLine("  sharpfactory update <model.edmj> [--model <name>] [--check]");
-        writer.WriteLine("      Reads the models' objects again from their databases and saves the file. Objects the database");
-        writer.WriteLine("      no longer has drop out. --check saves nothing and exits with 1 when a model would change.");
-        writer.WriteLine("  sharpfactory info <model.edmj>");
-        writer.WriteLine("      Shows the file's settings and each model's connection and object counts.");
-        writer.WriteLine("  sharpfactory --version");
-        writer.WriteLine("      Shows the version.");
-    }
-
-    /// <summary>
-    /// Prints progress messages.
-    /// </summary>
-    private sealed class ConsoleProgressLog : IProgressLog
-    {
-        /// <summary>
-        /// The errors logged so far, for example objects the database could not describe.
-        /// </summary>
-        public int ErrorCount { get; private set; }
-
-        public void Info(string message)
-        {
-            Console.WriteLine(message);
-        }
-
-        public void Error(string message, string userMessage)
-        {
-            ErrorCount++;
-            Console.Error.WriteLine($"ERROR: {message}");
-            if(!string.IsNullOrWhiteSpace(userMessage))
-                Console.Error.WriteLine($"       {userMessage}");
-        }
     }
 }

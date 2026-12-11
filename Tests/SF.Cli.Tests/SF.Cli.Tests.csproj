@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>SF.Cli.Tests</RootNamespace>
+    <!-- the command line runs with reflection-based JSON off; the tests do too, so a reflection-based call fails here first -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\App\SF.Cli\SF.Cli.csproj" />
+    <ProjectReference Include="..\..\Dependencies\SF.Engine\SF.Engine.csproj" />
+    <ProjectReference Include="..\..\Dependencies\SF.Models\SF.Models.csproj" />
+    <ProjectReference Include="..\..\Dependencies\SF.Sqlite\SF.Sqlite.csproj" />
+    <ProjectReference Include="..\..\Dependencies\SF.Utils\SF.Utils.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the temporary test folder of SF.Tests, shared as the other test projects share it -->
+    <Compile Include="..\SF.Tests\TestFolder.cs" Link="TestFolder.cs" />
+  </ItemGroup>
+
+</Project>

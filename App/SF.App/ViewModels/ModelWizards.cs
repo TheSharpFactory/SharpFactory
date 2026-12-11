@@ -790,11 +790,7 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
         SqliteFile = TrimSqlitePath(SqliteFile);
 
         var conInfo = GetConnectionInfo();
-        var errors = ModelValidation.ValidateDbInfo(_container, ModelName, conInfo, true);
-        var rootNamespace = IsNewContainer ? RootNamespace : _container.CommonSettings.RootNamespace;
-        if(!string.IsNullOrWhiteSpace(rootNamespace) && string.CompareOrdinal(ModelName, rootNamespace) == 0)
-            errors.Insert(0, ModelValidation.ModelNameIsRootNamespace);
-
+        var errors = ModelValidation.ValidateNewModel(_container, RootNamespace, ModelName, conInfo);
         ShowErrors(errors);
         if(errors.Count > 0)
             return;
@@ -1001,13 +997,13 @@ internal sealed class ReadObjectsJob
     {
         try
         {
-            if(!ModelReaders.ValidateConnection(_conInfo, out var reason))
+            if(!ModelReaders.Instance.ValidateConnection(_conInfo, out var reason))
             {
                 Error = $"Database not found or failed to connect!{Environment.NewLine}{reason}";
                 return;
             }
 
-            Result = _currentModel == null ? ModelReaders.Read(_conInfo) : ModelReaders.Instance.ReadForUpdate(_currentModel);
+            Result = _currentModel == null ? ModelReaders.Instance.Read(_conInfo) : ModelReaders.Instance.ReadForUpdate(_currentModel);
         }
         catch(Exception ex)
         {
@@ -1036,7 +1032,7 @@ internal sealed class BuildJob
         try
         {
             Result = CurrentModel == null
-                ? ModelReaders.Populate(ModelName, ConInfo, Layers, Categories, Log)
+                ? ModelReaders.Instance.Populate(ModelName, ConInfo, Layers, Categories, Log)
                 : ModelReaders.Instance.Update(CurrentModel, Categories, Log, null);
         }
         catch(Exception ex)
