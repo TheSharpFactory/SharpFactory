@@ -7,9 +7,13 @@ release on GitHub, with its downloads.
 
 ### Changes
 
-- **Groundwork for SQLite.** A SQLite schema reader that builds, from a SQLite database file (ordinary or STRICT
-  tables), the same model the SQL Server reader builds, so the generator runs on it unchanged. It is not in the app or
-  the command line yet. Nothing changes for SQL Server models or in the generated code.
+- **SQLite support.** When you create a model file, choose SQL Server or SQLite on the Connect step; for SQLite you
+  pick the database file. The app reads its tables and views (ordinary or STRICT), and the generated code runs on
+  SQLite through Microsoft.Data.Sqlite, which Sync adds to the Repository project. The schema in the generated code is
+  `Main`, for example `AppDb.Main.Customer`. The command line's `update` and `info` work on SQLite model files too.
+  Nothing changes for SQL Server models or in the code they generate.
+- **Command line in the app download.** The copy of `sharpfactory` that ships inside the app now carries its native
+  libraries in the single file (before, it lacked SqlClient's network library on Windows).
 
 ---
 

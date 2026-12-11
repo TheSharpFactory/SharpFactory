@@ -26,13 +26,10 @@ public static partial class RepoGenerator
 
         var entityFullName = Common.GenerateTypeFullName(modelContainer.CommonSettings, model.Layers.Entity, model, schema, Common.GenerateTypeName(entity));
 
-        var sqlClientNamespace = Common.CalculateSqlClientNamespace(modelContainer);
-
         var usingNamespaces = new List<UsingNamespace>(12)
         {
           new UsingNamespace { Name = "System" },
           new UsingNamespace { Name = "System.Collections.Generic" },
-          new UsingNamespace { Name = sqlClientNamespace },
           new UsingNamespace { Name = "System.Threading.Tasks" },
           new UsingNamespace { Name = repoCommonNamespace },
           new UsingNamespace { Name = repoInterfaceNamespace },
@@ -40,6 +37,8 @@ public static partial class RepoGenerator
           new UsingNamespace { Name = propEnumNamespace },
           new UsingNamespace { Name = utilsNamespace }
         };
+
+        usingNamespaces.InsertRange(2, Common.CreateDataClientUsings(modelContainer));
 
         var entityType = entity.N;
         var entNamespace = new UsingNamespace { Name = entityNamespace };

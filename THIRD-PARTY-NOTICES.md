@@ -45,6 +45,9 @@ under SkiaSharp and HarfBuzzSharp) and of Oniguruma (under Onigwrap).
 | [Microsoft.VisualStudio.SolutionPersistence](https://github.com/microsoft/vs-solutionpersistence) | MIT | Microsoft Corporation |
 | [MicroCom.Runtime](https://github.com/kekekeks/MicroCom) | MIT | Copyright 2021 Nikita Tsukanov |
 | [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) | MIT | Tom Deseyn |
+| [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) (`Microsoft.Data.Sqlite`, `.Core`) | MIT | Microsoft Corporation |
+| [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) (`SQLitePCLRaw.bundle_e_sqlite3`, `.config.e_sqlite3`, `.core`, `.provider.e_sqlite3`) | Apache License 2.0 | Copyright 2014-2026 SourceGear, LLC |
+| [SQLite](https://sqlite.org/) (the native library, in the `SQLite` package) | Public domain | None: SQLite is in the public domain |
 
 `Microsoft.Data.SqlClient.SNI.runtime` is not open source: it is distributed under Microsoft's license terms for
 that library, which are in `licenses/Microsoft.Data.SqlClient.SNI.runtime/LICENSE.txt` in the Windows downloads.
@@ -76,7 +79,7 @@ SOFTWARE.
 
 ### Apache License 2.0
 
-Applies to DiffPlex.
+Applies to DiffPlex and SQLitePCLRaw.
 
                                  Apache License
                            Version 2.0, January 2004

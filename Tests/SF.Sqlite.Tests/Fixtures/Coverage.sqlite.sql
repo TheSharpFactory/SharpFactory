@@ -18,12 +18,10 @@
    - Lengths dropped, because SQLite type names accept only numbers in parentheses: AllTypes.NVarCharMaxCol nvarchar(max) -> nvarchar;
      AllTypes.VarBinaryMaxCol varbinary(max) -> varbinary; AllTypes.VarCharMaxCol varchar(max) -> varchar;
      LongDefault.Blob varbinary(max) -> varbinary; PersonDetail.Notes nvarchar(max) -> nvarchar.
-   - AllTypes.XmlCol xml, GeographyCol geography, GeometryCol geometry, HierarchyIdCol hierarchyid, SqlVariantCol sql_variant, SysNameCol sysname and
-     RowVersionCol rowversion keep their type names (SQLite stores them with the affinity its type-name rules give them).
+   - The SQL Server-only columns are left out, because a SQLite database has none (user, 2026-12-10): AllTypes.XmlCol xml, GeographyCol geography,
+     GeometryCol geometry, HierarchyIdCol hierarchyid, SqlVariantCol sql_variant, SysNameCol sysname and RowVersionCol rowversion.
    - Types the reader takes in SQLite's own meaning, so they differ from the SQL Server model: AllTypes.RealCol real (SQLite REAL is
      8 bytes, so float/double; SQL Server real is 4 bytes) and AllTypes.TextCol text (SQLite TEXT is nvarchar(max); SQL Server text has size 2147483647).
-   - AllTypes.RowVersionCol rowversion: the reader gives it SQL Server's type (timestamp, byte[], computed), but SQLite never fills it.
-   - AllTypes.SqlVariantCol has no size (the SQL Server model has 0).
    - Views: SQLite reports every view column nullable (the SQL Server model has EmployeeDirectory.Id, Name and StoreRegions.Id, Name,
      RegionName, CountryCode not nullable), and the view Id columns come from INTEGER PRIMARY KEY columns, so they are bigint (int in SQL Server).
    - Defaults rewritten as SQLite literals: AllTypes.BitCol DEFAULT (0) -> DEFAULT 0; AllTypes.DecimalCol DEFAULT (1.5) -> DEFAULT 1.5;
@@ -43,7 +41,7 @@
    - Table order is parents before children (SQLite allows forward references anyway).
    - GO batch separators and CREATE SCHEMA are removed. */
 
-/* every SQL Server column type, identity, defaults, rowversion, computed columns */
+/* the SQL Server column types a SQLite database can have, identity, defaults, computed columns */
 CREATE TABLE AllTypes (
     Id INTEGER PRIMARY KEY NOT NULL,
     BigIntCol bigint NOT NULL,
@@ -57,7 +55,6 @@ CREATE TABLE AllTypes (
     DateTimeOffsetCol datetimeoffset(7) NULL,
     DecimalCol decimal(18,4) NOT NULL DEFAULT 1.5,
     FloatCol float NULL,
-    HierarchyIdCol hierarchyid NULL,
     ImageCol image NULL,
     IntNull int NULL,
     MoneyCol money NULL,
@@ -70,8 +67,6 @@ CREATE TABLE AllTypes (
     SmallDateTimeCol smalldatetime NULL,
     SmallIntCol smallint NULL,
     SmallMoneyCol smallmoney NULL,
-    SqlVariantCol sql_variant NULL,
-    SysNameCol sysname NULL,
     TextCol text NULL,
     TimeCol time(7) NULL,
     TinyIntCol tinyint NULL,
@@ -80,10 +75,6 @@ CREATE TABLE AllTypes (
     VarBinaryMaxCol varbinary NULL,
     VarCharCol varchar(50) NULL,
     VarCharMaxCol varchar NULL,
-    XmlCol xml NULL,
-    GeographyCol geography NULL,
-    GeometryCol geometry NULL,
-    RowVersionCol rowversion NOT NULL,
     ComputedCol decimal(18,4) GENERATED ALWAYS AS (DecimalCol * 2) VIRTUAL,
     PersistedComputedCol nvarchar(20) GENERATED ALWAYS AS (CAST(Id AS TEXT)) STORED
 );

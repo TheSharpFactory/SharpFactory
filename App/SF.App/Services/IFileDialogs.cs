@@ -14,6 +14,7 @@ namespace SF.App.Services;
 internal interface IFileDialogs
 {
     Task<string> OpenModelFileAsync();
+    Task<string> OpenSqliteFileAsync();
     Task<string> SaveModelFileAsync(string suggestedFileName);
     Task<string> OpenSolutionFileAsync();
     Task<string> PickFolderAsync(string title);
@@ -38,6 +39,18 @@ internal sealed class StorageFileDialogs : IFileDialogs
             Title = "Open a model",
             AllowMultiple = false,
             FileTypeFilter = new List<FilePickerFileType> { ModelFileType() },
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<string> OpenSqliteFileAsync()
+    {
+        var files = await _topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose a SQLite database",
+            AllowMultiple = false,
+            FileTypeFilter = CreateSqliteFileTypes(),
         });
 
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
@@ -81,6 +94,16 @@ internal sealed class StorageFileDialogs : IFileDialogs
         });
 
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    private static List<FilePickerFileType> CreateSqliteFileTypes()
+    {
+        var databases = new FilePickerFileType("SQLite databases (*.db, *.sqlite, *.sqlite3, *.db3)")
+        {
+            Patterns = new List<string> { "*.db", "*.sqlite", "*.sqlite3", "*.db3" },
+        };
+        //SQLite files often have another extension or none; the built-in type also carries the macOS and MIME forms
+        return new List<FilePickerFileType> { databases, FilePickerFileTypes.All };
     }
 
     private static FilePickerFileType ModelFileType()

@@ -19,6 +19,15 @@ public static class ProjectFileTemplate
     /// </summary>
     public static string Compose(TargetFrameworks targetFramework, bool addSqlClient)
     {
+        return Compose(targetFramework, addSqlClient, DatabaseKind.SqlServer);
+    }
+
+    /// <summary>
+    /// The project file for a new generated project. addDataClient adds the data client package of the database kind
+    /// (Microsoft.Data.SqlClient for SQL Server, Microsoft.Data.Sqlite for SQLite) to the common Repository project.
+    /// </summary>
+    public static string Compose(TargetFrameworks targetFramework, bool addDataClient, DatabaseKind kind)
+    {
         var b = new StringBuilder();
 
         b.Append("<Project Sdk=\"Microsoft.NET.Sdk\">").Append(_newLine);
@@ -29,10 +38,13 @@ public static class ProjectFileTemplate
         b.Append("  </PropertyGroup>").Append(_newLine);
         b.Append(_newLine);
 
-        if(addSqlClient)
+        if(addDataClient)
         {
             b.Append("  <ItemGroup>").Append(_newLine);
-            b.Append("    <PackageReference Include=\"Microsoft.Data.SqlClient\" Version=\"7.1.2\" />").Append(_newLine);
+            if(kind == DatabaseKind.Sqlite)
+                b.Append("    <PackageReference Include=\"Microsoft.Data.Sqlite\" Version=\"11.0.1\" />").Append(_newLine);
+            else
+                b.Append("    <PackageReference Include=\"Microsoft.Data.SqlClient\" Version=\"7.1.2\" />").Append(_newLine);
             b.Append("  </ItemGroup>").Append(_newLine);
             b.Append(_newLine);
         }

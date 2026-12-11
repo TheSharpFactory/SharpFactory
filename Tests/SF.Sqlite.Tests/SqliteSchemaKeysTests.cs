@@ -244,8 +244,8 @@ CREATE VIEW StoreView AS SELECT Id, RegionId FROM Store;
         {
             //-1 is the model's "not numbered yet"; SqliteRelations numbers them
             Assert.Equal(-1, foreignKey.Id);
-            Assert.Equal("main", foreignKey.CSc);
-            Assert.Equal("main", foreignKey.PSc);
+            Assert.Equal("Main", foreignKey.CSc);
+            Assert.Equal("Main", foreignKey.PSc);
         }
     }
 

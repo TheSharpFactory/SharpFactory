@@ -43,12 +43,18 @@ internal sealed class FakeFileDialogs : IFileDialogs
 {
     public string ModelFileToOpen { get; set; }
     public string ModelFileToSave { get; set; }
+    public string SqliteFileToOpen { get; set; }
     public string SolutionFileToOpen { get; set; }
     public string FolderToPick { get; set; }
 
     public Task<string> OpenModelFileAsync()
     {
         return Task.FromResult(ModelFileToOpen);
+    }
+
+    public Task<string> OpenSqliteFileAsync()
+    {
+        return Task.FromResult(SqliteFileToOpen);
     }
 
     public Task<string> SaveModelFileAsync(string suggestedFileName)

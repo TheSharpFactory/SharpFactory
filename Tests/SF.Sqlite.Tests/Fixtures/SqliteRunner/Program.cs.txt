@@ -1,0 +1,1011 @@
+#region Usings
+using Microsoft.Data.Sqlite;
+using SFTest.Entity.TestDb.Main;
+using SFTest.Entity.Utils.TestDb.Main;
+using SFTest.Query;
+using SFTest.Repository.Common;
+using SFTest.Repository.Container;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading.Tasks;
+#endregion
+
+/// <summary>
+/// Runs the code generated for the Coverage model on SQLite against a real database file (the SQLite generation test
+/// compiles and runs it; it is not part of the test project). The connection string comes from SF_SQLITE_CONNECTION.
+/// Writes "PASS name" per case, "ALL PASSED" at the end; exits with 1 and "FAIL reason" on the first failure.
+/// Every row the program adds carries a marker (a country, a name prefix or a marker value) and is deleted again at the end.
+/// </summary>
+internal static class Program
+{
+    //the paging rows: _regionCount regions with _storesPerRegion stores each
+    private const string _country = "ZZ";
+    //the single-row cases
+    private const string _singleCountry = "ZY";
+    private const int _regionCount = 25;
+    private const int _storesPerRegion = 2;
+    //the employees of the filter cases start with "sf-emp " (with the space), the single-row ones with "sf-emp-single"
+    private const string _employeeMarker = "sf-emp";
+    private const string _warehouseMarker = "sf-wh";
+    //the AllTypes rows: the all-types round trip and the date rows
+    private const string _typesMarker = "sf-types";
+    private const string _dateMarker = "sf-date";
+
+    private static readonly List<long> _employeeIds = new List<long>();
+
+    private static int Main()
+    {
+        //in the environment, not on the command line
+        var connectionString = Environment.GetEnvironmentVariable("SF_SQLITE_CONNECTION");
+        try
+        {
+            if(string.IsNullOrEmpty(connectionString))
+                throw new InvalidOperationException("SF_SQLITE_CONNECTION is not set");
+
+            CheckUnregisteredModel();
+            Database.RegisterModelConnectionString(RepoLookup.ModelId.TestDb, connectionString);
+            DeleteTestRows(connectionString);
+            RunAsync(connectionString).GetAwaiter().GetResult();
+            Console.WriteLine("ALL PASSED");
+            return 0;
+        }
+        catch(Exception ex)
+        {
+            Console.WriteLine("FAIL " + ex);
+            return 1;
+        }
+        finally
+        {
+            if(!string.IsNullOrEmpty(connectionString))
+                DeleteTestRows(connectionString);
+
+            //let go of the file
+            SqliteConnection.ClearAllPools();
+        }
+    }
+
+    //before the connection string is registered, a query says how to register it
+    private static void CheckUnregisteredModel()
+    {
+        try
+        {
+            new RepositoryContainer().TestDb.Main.Region.ToList();
+        }
+        catch(InvalidOperationException ex) when(ex.Message.Contains("Database.RegisterModelConnectionString", StringComparison.Ordinal))
+        {
+            Pass("a query before the connection string is registered");
+            return;
+        }
+
+        throw new InvalidOperationException("A query before the connection string was registered did not say how to register it");
+    }
+
+    private static async Task RunAsync(string connectionString)
+    {
+        var container = new RepositoryContainer();
+        await RunInsertsAsync(container);
+        await RunSingleRowsAsync(container);
+        await RunAllTypesAsync(container);
+        await RunFiltersAsync(container, connectionString);
+        await RunOrderAndPagingAsync(container);
+        await RunNavPropsAsync(container);
+        await RunViewsAsync(container);
+    }
+
+    #region Inserts
+
+    private static async Task RunInsertsAsync(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Main;
+
+        //a composite primary key
+        var region = new Region { CountryCode = _singleCountry, RegionCode = "C01", Name = "Single C01" };
+        if(!schema.Region.Create(region))
+            throw new InvalidOperationException("insert with a composite key: Create returned false");
+
+        var regionBack = schema.Region.ByPK(_singleCountry, "C01");
+        if(regionBack == null || !string.Equals(regionBack.Name, "Single C01", StringComparison.Ordinal))
+            throw new InvalidOperationException("insert with a composite key: the row is not there");
+
+        Pass("insert with a composite key, Region");
+
+        //an identity: the Id comes back on the entity
+        var store = new Store { CountryCode = _singleCountry, RegionCode = "C01", Name = "Single store" };
+        schema.Store.Create(store);
+        if(store.Id <= 0)
+            throw new InvalidOperationException($"insert with identity: the Id did not come back ({store.Id})");
+
+        var storeBack = schema.Store.ByPK(store.Id);
+        if(storeBack == null || !string.Equals(storeBack.Name, "Single store", StringComparison.Ordinal))
+            throw new InvalidOperationException("insert with identity: the row is not there under the returned Id");
+
+        Pass("insert with identity, the Id comes back, Store");
+
+        var second = new Store { CountryCode = _singleCountry, RegionCode = "C01", Name = "Single store 2" };
+        schema.Store.Create(second);
+        if(second.Id <= store.Id)
+            throw new InvalidOperationException($"insert with identity: the second Id {second.Id} is not after the first {store.Id}");
+
+        Pass("insert with identity, the next Id is higher");
+
+        //a table with a trigger: Employee writes an AuditLog row
+        var anna = CreateEmployee(schema, _employeeMarker + " Anna Smith", null);
+        Pass("insert into a trigger table, Employee");
+        var audit = schema.AuditLog.ToList(CreateAuditQuery(anna.Id).EndPredicate());
+        CheckCount("insert into a trigger table, the AuditLog row", CountRows(audit), 1);
+        Pass("insert into a trigger table, the AuditLog row exists");
+
+        CreateEmployee(schema, _employeeMarker + " BOB JONES", (int)anna.Id);
+        CreateEmployee(schema, _employeeMarker + " carl smith", (int)anna.Id);
+
+        //async insert
+        var asyncRegion = new Region { CountryCode = _singleCountry, RegionCode = "C02", Name = "Single C02" };
+        if(!await schema.Region.CreateAsync(asyncRegion))
+            throw new InvalidOperationException("insert async: CreateAsync returned false");
+
+        if(await schema.Region.ByPKAsync(_singleCountry, "C02") == null)
+            throw new InvalidOperationException("insert async: the row is not there");
+
+        Pass("insert async, Region");
+
+        //a list of rows: the paging data
+        var regions = new List<Region>();
+        var stores = new List<Store>();
+        for(var i = 1; i <= _regionCount; i++)
+        {
+            var code = ComposeRegionCode(i);
+            regions.Add(new Region { CountryCode = _country, RegionCode = code, Name = "Paging " + code });
+            for(var s = 1; s <= _storesPerRegion; s++)
+                stores.Add(new Store { CountryCode = _country, RegionCode = code, Name = $"Paging {code} store {s}" });
+        }
+
+        schema.Region.Create(regions);
+        schema.Store.Create(stores);
+        CheckCount("insert a list, Regions", CountRows(schema.Region.ToList(CreateCountryQuery(_country))), _regionCount);
+        CheckCount("insert a list, Stores", CountRows(schema.Store.ToList(FindStores(_country))), _regionCount * _storesPerRegion);
+        Pass("insert a list, Region and Store");
+
+        //two foreign keys to one table
+        var from = new Warehouse { Name = _warehouseMarker + " from" };
+        var to = new Warehouse { Name = _warehouseMarker + " to" };
+        schema.Warehouse.Create(from);
+        schema.Warehouse.Create(to);
+        var shipment = new Shipment { FromWarehouseId = (int)from.Id, ToWarehouseId = (int)to.Id, ShippedOn = new DateTime(2026, 12, 1, 8, 30, 0) };
+        schema.Shipment.Create(shipment);
+        if(from.Id <= 0 || to.Id <= from.Id || shipment.Id <= 0)
+            throw new InvalidOperationException($"insert Warehouse and Shipment: Ids {from.Id}, {to.Id}, {shipment.Id}");
+
+        Pass("insert Warehouse and Shipment with identity");
+    }
+
+    private static Employee CreateEmployee(SFTest.Repository.Container.Interfaces.TestDb.Main.ISchemaRepositoryContainer schema, string name, int? managerId)
+    {
+        var employee = new Employee { Name = name, ManagerId = managerId };
+        schema.Employee.Create(employee);
+        if(employee.Id <= 0)
+            throw new InvalidOperationException($"insert Employee {name}: the Id did not come back ({employee.Id})");
+
+        _employeeIds.Add(employee.Id);
+        return employee;
+    }
+
+    private static PredicateBuilder<AuditLogProperty> CreateAuditQuery(long employeeId)
+    {
+        return new Query<AuditLogProperty>().BeginPredicate().Where(AuditLogProperty.Message).Equals("Employee changed: " + employeeId.ToString(CultureInfo.InvariantCulture));
+    }
+
+    #endregion
+
+    #region Single rows
+
+    private static async Task RunSingleRowsAsync(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Main;
+
+        //by primary key and by unique key
+        var region = schema.Region.ByPK(_singleCountry, "C01");
+        CheckText("select by primary key, Region", region.Name, "Single C01");
+        Pass("select by primary key, Region");
+        var byUnique = schema.Region.ByUK(_singleCountry, "Single C01");
+        if(byUnique == null || !string.Equals(byUnique.RegionCode, "C01", StringComparison.Ordinal))
+            throw new InvalidOperationException("select by unique key, Region: wrong row");
+
+        Pass("select by unique key, Region");
+
+        var byUniqueAsync = await schema.Region.ByUKAsync(_singleCountry, "Single C02");
+        if(byUniqueAsync == null || !string.Equals(byUniqueAsync.RegionCode, "C02", StringComparison.Ordinal))
+            throw new InvalidOperationException("select by unique key async, Region: wrong row");
+
+        var byKeyAsync = await schema.Region.ByPKAsync(_singleCountry, "C02");
+        CheckText("select by primary key async, Region", byKeyAsync.Name, "Single C02");
+        Pass("select by primary key and unique key async, Region");
+
+        //update: the whole entity, then a Set clause
+        region.Name = "Single C01 changed";
+        if(!schema.Region.Update(region))
+            throw new InvalidOperationException("update, Region: Update returned false");
+
+        CheckText("update, Region", schema.Region.ByPK(_singleCountry, "C01").Name, "Single C01 changed");
+        Pass("update, Region");
+
+        await schema.Region.UpdateAsync(CreateRegionKey(_singleCountry, "C02").EndPredicate().BeginUpdateValues().Set(RegionProperty.Name, "Single C02 set").EndUpdateValues());
+        CheckText("update with Set, async, Region", (await schema.Region.ByPKAsync(_singleCountry, "C02")).Name, "Single C02 set");
+        Pass("update with Set, async, Region");
+
+        //an identity table: select by primary key, update, delete
+        var store = schema.Store.ToList(new Query<StoreProperty>().BeginPredicate().Where(StoreProperty.Name).Equals("Single store 2").EndPredicate())[0];
+        store.Name = "Single store 2 changed";
+        schema.Store.Update(store);
+        CheckText("update, Store", schema.Store.ByPK(store.Id).Name, "Single store 2 changed");
+        Pass("update, Store");
+
+        var single = CreateEmployee(schema, _employeeMarker + "-single", null);
+        single.Name = _employeeMarker + "-single changed";
+        schema.Employee.Update(single);
+        CheckText("update, Employee", schema.Employee.ByPK(single.Id).Name, _employeeMarker + "-single changed");
+        Pass("update, Employee");
+
+        //delete by primary key, by entity and by query, sync and async
+        if(!schema.Store.DeleteByPK(store.Id))
+            throw new InvalidOperationException("delete by primary key, Store: DeleteByPK returned false");
+
+        CheckCount("delete by primary key, Store", CountRows(schema.Store.ToList(new Query<StoreProperty>().BeginPredicate().Where(StoreProperty.Id).Equals(store.Id).EndPredicate())), 0);
+        Pass("delete by primary key, Store");
+
+        var spare = new Region { CountryCode = _singleCountry, RegionCode = "C03", Name = "Single C03" };
+        schema.Region.Create(spare);
+        schema.Region.Delete(spare);
+        CheckCount("delete by entity, Region", CountRows(schema.Region.ToList(CreateRegionKey(_singleCountry, "C03").EndPredicate())), 0);
+        Pass("delete by entity, Region");
+
+        var deleted = await schema.Employee.DeleteByPKAsync(single.Id);
+        if(!deleted)
+            throw new InvalidOperationException("delete by primary key async, Employee: DeleteByPKAsync returned false");
+
+        CheckCount("delete by primary key async, Employee", CountRows(schema.Employee.ToList(new Query<EmployeeProperty>().BeginPredicate().Where(EmployeeProperty.Id).Equals(single.Id).EndPredicate())), 0);
+        Pass("delete by primary key async, Employee");
+
+        var deletedCount = schema.Region.Delete(CreateRegionKey(_singleCountry, "C02").EndPredicate());
+        CheckCount("delete by query, Region", deletedCount, 1);
+        Pass("delete by query, Region");
+    }
+
+    private static PredicateBuilder<RegionProperty> CreateRegionKey(string country, string code)
+    {
+        return new Query<RegionProperty>().BeginPredicate().Where(RegionProperty.CountryCode).Equals(country).Where(RegionProperty.RegionCode).Equals(code);
+    }
+
+    #endregion
+
+    #region AllTypes
+
+    private static async Task RunAllTypesAsync(RepositoryContainer container)
+    {
+        var allTypes = container.TestDb.Main.AllType;
+
+        //one row with a value in every column: every type goes through a name+value parameter and comes back
+        var expected = BuildAllTypesRow();
+        allTypes.Create(expected);
+        if(expected.Id <= 0)
+            throw new InvalidOperationException("AllTypes: the Id did not come back");
+
+        var actual = allTypes.ByPK(expected.Id);
+        if(actual == null)
+            throw new InvalidOperationException("AllTypes: the row is not there");
+
+        CheckAllTypes("AllTypes", expected, actual);
+        Pass("AllTypes, every column round-trips");
+
+        //Equals on each type, limited to the marker rows: exactly the round-tripped row comes back
+        CheckEqualsOnEveryType(allTypes, expected);
+        Pass("AllTypes, Equals on every type");
+
+        //the computed columns are filled by the database
+        CheckSame("ComputedCol", expected.DecimalCol * 2, actual.ComputedCol);
+        CheckSame("PersistedComputedCol", expected.Id.ToString(CultureInfo.InvariantCulture), actual.PersistedComputedCol);
+        Pass("AllTypes, computed columns");
+
+        //the same row through the async reader
+        var asyncRows = await allTypes.ToListAsync(new Query<AllTypeProperty>().BeginPredicate().Where(AllTypeProperty.Id).Equals(expected.Id).EndPredicate());
+        CheckCount("AllTypes async", CountRows(asyncRows), 1);
+        CheckAllTypes("AllTypes async", expected, asyncRows[0]);
+        Pass("AllTypes, read back async");
+
+        //a row with every nullable column null, the defaults for the rest
+        var sparse = new AllType { BigIntCol = 1, GuidCol = Guid.NewGuid(), VarCharCol = _typesMarker };
+        allTypes.Create(sparse);
+        var sparseBack = allTypes.ByPK(sparse.Id);
+        if(sparseBack.BigIntNull != null || sparseBack.BinaryCol != null || sparseBack.CharCol != null || sparseBack.DateCol != null || sparseBack.DateTime2Col != null || sparseBack.DateTimeOffsetCol != null || sparseBack.FloatCol != null || sparseBack.IntNull != null || sparseBack.MoneyCol != null || sparseBack.NumericCol != null || sparseBack.RealCol != null || sparseBack.SmallIntCol != null || sparseBack.TextCol != null || sparseBack.TimeCol != null || sparseBack.TinyIntCol != null || sparseBack.VarBinaryCol != null)
+            throw new InvalidOperationException("AllTypes, nulls: a nullable column that was not set did not come back null");
+
+        CheckSame("NVarCharCol default", "default text", sparseBack.NVarCharCol);
+        CheckSame("DecimalCol default", 1.5m, sparseBack.DecimalCol);
+        CheckSame("BitCol default", false, sparseBack.BitCol);
+        Pass("AllTypes, nullable columns come back null");
+
+        //an update through name+value parameters
+        await allTypes.UpdateAsync(new Query<AllTypeProperty>().BeginPredicate().Where(AllTypeProperty.Id).Equals(expected.Id).EndPredicate().BeginUpdateValues().Set(AllTypeProperty.DecimalCol, 99.5m).Set(AllTypeProperty.BitCol, false).Set(AllTypeProperty.TinyIntCol, (byte?)7).EndUpdateValues());
+        var updated = allTypes.ByPK(expected.Id);
+        CheckSame("DecimalCol after update", 99.5m, updated.DecimalCol);
+        CheckSame("BitCol after update", false, updated.BitCol);
+        CheckSame("TinyIntCol after update", (byte?)7, updated.TinyIntCol);
+        Pass("AllTypes, update with Set");
+    }
+
+    private static void CheckEqualsOnEveryType(SFTest.Repository.Interfaces.TestDb.Main.IAllTypeRepository allTypes, AllType expected)
+    {
+        CheckOneRow("Equals long", allTypes, CreateTypesQuery().Where(AllTypeProperty.BigIntCol).Equals(expected.BigIntCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals long?", allTypes, CreateTypesQuery().Where(AllTypeProperty.BigIntNull).Equals(expected.BigIntNull).EndPredicate(), expected.Id);
+        CheckOneRow("Equals int?", allTypes, CreateTypesQuery().Where(AllTypeProperty.IntNull).Equals(expected.IntNull).EndPredicate(), expected.Id);
+        CheckOneRow("Equals short?", allTypes, CreateTypesQuery().Where(AllTypeProperty.SmallIntCol).Equals(expected.SmallIntCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals byte?", allTypes, CreateTypesQuery().Where(AllTypeProperty.TinyIntCol).Equals(expected.TinyIntCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals bool", allTypes, CreateTypesQuery().Where(AllTypeProperty.BitCol).Equals(expected.BitCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals decimal", allTypes, CreateTypesQuery().Where(AllTypeProperty.DecimalCol).Equals(expected.DecimalCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals decimal? numeric", allTypes, CreateTypesQuery().Where(AllTypeProperty.NumericCol).Equals(expected.NumericCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals decimal? money", allTypes, CreateTypesQuery().Where(AllTypeProperty.MoneyCol).Equals(expected.MoneyCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals decimal? smallmoney", allTypes, CreateTypesQuery().Where(AllTypeProperty.SmallMoneyCol).Equals(expected.SmallMoneyCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals double? float", allTypes, CreateTypesQuery().Where(AllTypeProperty.FloatCol).Equals(expected.FloatCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals double? real", allTypes, CreateTypesQuery().Where(AllTypeProperty.RealCol).Equals(expected.RealCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals Guid", allTypes, CreateTypesQuery().Where(AllTypeProperty.GuidCol).Equals(expected.GuidCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals DateTimeOffset?", allTypes, CreateTypesQuery().Where(AllTypeProperty.DateTimeOffsetCol).Equals(expected.DateTimeOffsetCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals TimeSpan?", allTypes, CreateTypesQuery().Where(AllTypeProperty.TimeCol).Equals(expected.TimeCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals DateTime", allTypes, CreateTypesQuery().Where(AllTypeProperty.DateTimeCol).Equals(expected.DateTimeCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals DateTime? datetime2", allTypes, CreateTypesQuery().Where(AllTypeProperty.DateTime2Col).Equals(expected.DateTime2Col).EndPredicate(), expected.Id);
+        CheckOneRow("Equals DateTime? smalldatetime", allTypes, CreateTypesQuery().Where(AllTypeProperty.SmallDateTimeCol).Equals(expected.SmallDateTimeCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals DateTime? date", allTypes, CreateTypesQuery().Where(AllTypeProperty.DateCol).Equals(expected.DateCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals string char", allTypes, CreateTypesQuery().Where(AllTypeProperty.CharCol).Equals(expected.CharCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals string nchar", allTypes, CreateTypesQuery().Where(AllTypeProperty.NCharCol).Equals(expected.NCharCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals string nvarchar", allTypes, CreateTypesQuery().Where(AllTypeProperty.NVarCharCol).Equals(expected.NVarCharCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals string nvarchar max", allTypes, CreateTypesQuery().Where(AllTypeProperty.NVarCharMaxCol).Equals(expected.NVarCharMaxCol).EndPredicate(), expected.Id);
+        CheckOneRow("Equals string varchar max", allTypes, CreateTypesQuery().Where(AllTypeProperty.VarCharMaxCol).Equals(expected.VarCharMaxCol).EndPredicate(), expected.Id);
+    }
+
+    private static void CheckOneRow(string name, SFTest.Repository.Interfaces.TestDb.Main.IAllTypeRepository allTypes, Query<AllTypeProperty> query, long id)
+    {
+        var rows = allTypes.ToList(query);
+        if(CountRows(rows) != 1 || rows[0].Id != id)
+            throw new InvalidOperationException($"{name}: {CountRows(rows)} rows, expected exactly the round-tripped row {id}");
+    }
+
+    private static PredicateBuilder<AllTypeProperty> CreateTypesQuery()
+    {
+        return new Query<AllTypeProperty>().BeginPredicate().Where(AllTypeProperty.VarCharCol).Equals(_typesMarker);
+    }
+
+    private static AllType BuildAllTypesRow()
+    {
+        var bytes16 = new byte[16];
+        for(var i = 0; i < bytes16.Length; i++)
+            bytes16[i] = (byte)(i * 15 + 1);
+
+        var bytes300 = new byte[300];
+        for(var i = 0; i < bytes300.Length; i++)
+            bytes300[i] = (byte)(i % 251);
+
+        return new AllType
+        {
+            BigIntCol = 4000000000L,
+            BigIntNull = 9000000000L,
+            BinaryCol = bytes16,
+            BitCol = true,
+            CharCol = "abc",
+            DateCol = new DateTime(2026, 12, 10),
+            DateTimeCol = new DateTime(2026, 12, 10, 9, 8, 7),
+            DateTime2Col = new DateTime(2026, 12, 10, 10, 20, 30).AddTicks(1234567),
+            DateTimeOffsetCol = new DateTimeOffset(2026, 12, 10, 10, 20, 30, new TimeSpan(-9, -30, 0)),
+            DecimalCol = 1234.5678m,
+            FloatCol = 2.5,
+            ImageCol = new byte[] { 1, 2, 3 },
+            IntNull = 2000000000,
+            MoneyCol = 12.34m,
+            NCharCol = "éè",
+            NTextCol = "ntext é 中文",
+            NumericCol = 123.45m,
+            NVarCharCol = "café 中文",
+            NVarCharMaxCol = "nvarchar max é 中文",
+            RealCol = 3.25,
+            SmallDateTimeCol = new DateTime(2026, 12, 10, 10, 21, 0),
+            SmallIntCol = -1234,
+            SmallMoneyCol = 5.67m,
+            TextCol = "text column",
+            TimeCol = new TimeSpan(0, 10, 20, 30).Add(TimeSpan.FromTicks(1234567)),
+            TinyIntCol = 200,
+            GuidCol = new Guid("11111111-2222-3333-4444-555555555555"),
+            VarBinaryCol = new byte[] { 9, 8, 7, 6, 5 },
+            VarBinaryMaxCol = bytes300,
+            VarCharCol = _typesMarker,
+            VarCharMaxCol = "varchar max"
+        };
+    }
+
+    private static void CheckAllTypes(string name, AllType expected, AllType actual)
+    {
+        CheckSame(name + " Id", expected.Id, actual.Id);
+        CheckSame(name + " BigIntCol", expected.BigIntCol, actual.BigIntCol);
+        CheckSame(name + " BigIntNull", expected.BigIntNull, actual.BigIntNull);
+        CheckSame(name + " BinaryCol", expected.BinaryCol, actual.BinaryCol);
+        CheckSame(name + " BitCol", expected.BitCol, actual.BitCol);
+        CheckSame(name + " CharCol", expected.CharCol, actual.CharCol);
+        CheckSame(name + " DateCol", expected.DateCol, actual.DateCol);
+        CheckSame(name + " DateTimeCol", expected.DateTimeCol, actual.DateTimeCol);
+        CheckSame(name + " DateTime2Col", expected.DateTime2Col, actual.DateTime2Col);
+        CheckSame(name + " DateTimeOffsetCol", expected.DateTimeOffsetCol, actual.DateTimeOffsetCol);
+        //Equals compares the instant only: the offset is checked on its own
+        CheckSame(name + " DateTimeOffsetCol offset", expected.DateTimeOffsetCol.Value.Offset, actual.DateTimeOffsetCol.Value.Offset);
+        CheckSame(name + " DecimalCol", expected.DecimalCol, actual.DecimalCol);
+        CheckSame(name + " FloatCol", expected.FloatCol, actual.FloatCol);
+        CheckSame(name + " ImageCol", expected.ImageCol, actual.ImageCol);
+        CheckSame(name + " IntNull", expected.IntNull, actual.IntNull);
+        CheckSame(name + " MoneyCol", expected.MoneyCol, actual.MoneyCol);
+        CheckSame(name + " NCharCol", expected.NCharCol, actual.NCharCol);
+        CheckSame(name + " NTextCol", expected.NTextCol, actual.NTextCol);
+        CheckSame(name + " NumericCol", expected.NumericCol, actual.NumericCol);
+        CheckSame(name + " NVarCharCol", expected.NVarCharCol, actual.NVarCharCol);
+        CheckSame(name + " NVarCharMaxCol", expected.NVarCharMaxCol, actual.NVarCharMaxCol);
+        CheckSame(name + " RealCol", expected.RealCol, actual.RealCol);
+        CheckSame(name + " SmallDateTimeCol", expected.SmallDateTimeCol, actual.SmallDateTimeCol);
+        CheckSame(name + " SmallIntCol", expected.SmallIntCol, actual.SmallIntCol);
+        CheckSame(name + " SmallMoneyCol", expected.SmallMoneyCol, actual.SmallMoneyCol);
+        CheckSame(name + " TextCol", expected.TextCol, actual.TextCol);
+        CheckSame(name + " TimeCol", expected.TimeCol, actual.TimeCol);
+        CheckSame(name + " TinyIntCol", expected.TinyIntCol, actual.TinyIntCol);
+        CheckSame(name + " GuidCol", expected.GuidCol, actual.GuidCol);
+        CheckSame(name + " VarBinaryCol", expected.VarBinaryCol, actual.VarBinaryCol);
+        CheckSame(name + " VarBinaryMaxCol", expected.VarBinaryMaxCol, actual.VarBinaryMaxCol);
+        CheckSame(name + " VarCharCol", expected.VarCharCol, actual.VarCharCol);
+        CheckSame(name + " VarCharMaxCol", expected.VarCharMaxCol, actual.VarCharMaxCol);
+    }
+
+    //equal as values: boxed numbers, dates and strings compare by value, byte arrays byte by byte
+    private static void CheckSame(string name, object expected, object actual)
+    {
+        var expectedBytes = expected as byte[];
+        var actualBytes = actual as byte[];
+        if(expectedBytes != null || actualBytes != null)
+        {
+            if(!IsSameBytes(expectedBytes, actualBytes))
+                throw new InvalidOperationException($"{name}: the bytes differ (expected {DescribeValue(expected)}, got {DescribeValue(actual)})");
+
+            return;
+        }
+
+        var expectedString = expected as string;
+        var actualString = actual as string;
+        if(expectedString != null || actualString != null)
+        {
+            if(!string.Equals(expectedString, actualString, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{name}: expected {DescribeValue(expected)}, got {DescribeValue(actual)}");
+
+            return;
+        }
+
+        if(!object.Equals(expected, actual))
+            throw new InvalidOperationException($"{name}: expected {DescribeValue(expected)}, got {DescribeValue(actual)}");
+    }
+
+    private static bool IsSameBytes(byte[] one, byte[] two)
+    {
+        if(one == null || two == null)
+            return one == null && two == null;
+
+        if(one.Length != two.Length)
+            return false;
+
+        for(var i = 0; i < one.Length; i++)
+        {
+            if(one[i] != two[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    private static string DescribeValue(object value)
+    {
+        if(value == null)
+            return "null";
+
+        var bytes = value as byte[];
+        if(bytes != null)
+            return "byte[" + bytes.Length.ToString(CultureInfo.InvariantCulture) + "]";
+
+        return value.GetType().Name + " " + Convert.ToString(value, CultureInfo.InvariantCulture);
+    }
+
+    #endregion
+
+    #region Filters
+
+    private static async Task RunFiltersAsync(RepositoryContainer container, string connectionString)
+    {
+        var schema = container.TestDb.Main;
+        var employees = schema.Employee;
+        var names = LoadEmployeeNames(employees);
+
+        //equal, in, null
+        var anna = names[0];
+        CheckCount("filter equal", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).Equals(anna.Name).EndPredicate())), 1);
+        Pass("filter equal");
+
+        var ids = new long[] { names[0].Id, names[1].Id };
+        CheckCount("filter in, numbers", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Id).In(ids).EndPredicate())), 2);
+        CheckCount("filter in, strings", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).In(new string[] { names[1].Name, names[2].Name, "nobody" }).EndPredicate())), 2);
+        Pass("filter in");
+
+        CheckCount("filter is null", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.ManagerId).IsNull().EndPredicate())), 1);
+        CheckCount("filter is not null", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.ManagerId).IsNotNull().EndPredicate())), 2);
+        Pass("filter null");
+
+        //like: starts with, ends with, contains; a lowercase search finds an uppercase value and the other way round
+        CheckCount("starts with", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).StartsWith(_employeeMarker + " Anna").EndPredicate())), 1);
+        CheckCount("starts with, lowercase finds uppercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).StartsWith(_employeeMarker + " bob").EndPredicate())), 1);
+        CheckCount("starts with, uppercase finds lowercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).StartsWith("SF-EMP CARL").EndPredicate())), 1);
+        Pass("like starts with, mixed case");
+
+        CheckCount("ends with", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).EndsWith("JONES").EndPredicate())), 1);
+        CheckCount("ends with, lowercase finds uppercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).EndsWith("jones").EndPredicate())), 1);
+        CheckCount("ends with, uppercase finds mixed and lowercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).EndsWith("SMITH").EndPredicate())), 2);
+        Pass("like ends with, mixed case");
+
+        CheckCount("contains", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).Like("Jones").EndPredicate())), 1);
+        CheckCount("contains, lowercase finds uppercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).Like("bob").EndPredicate())), 1);
+        CheckCount("contains, uppercase finds lowercase", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).Like("CARL").EndPredicate())), 1);
+        CheckCount("contains, nothing", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).Like("zzz").EndPredicate())), 0);
+        CheckCount("not like", CountRows(employees.ToList(CreateEmployeeQuery().Where(EmployeeProperty.Name).NotLike("smith").EndPredicate())), 1);
+        Pass("like contains, mixed case");
+
+        //async filter
+        var asyncRows = await employees.ToListAsync(CreateEmployeeQuery().Where(EmployeeProperty.Name).Like("SMITH").EndPredicate());
+        CheckCount("filter async", CountRows(asyncRows), 2);
+        Pass("filter async");
+
+        //dates: three rows through the API, two in other text forms through plain SQL
+        InsertDateRows(schema.AllType, connectionString);
+        CheckDateFilters(schema.AllType, "date column", AllTypeProperty.DateCol, false);
+        CheckDateFilters(schema.AllType, "datetime2 column", AllTypeProperty.DateTime2Col, true);
+    }
+
+    private static List<Employee> LoadEmployeeNames(SFTest.Repository.Interfaces.TestDb.Main.IEmployeeRepository employees)
+    {
+        var rows = employees.ToList(CreateEmployeeQuery().EndPredicate().BeginSorting().OrderBy(EmployeeProperty.Id).EndSorting());
+        CheckCount("the three filter employees", CountRows(rows), 3);
+        return rows;
+    }
+
+    private static PredicateBuilder<EmployeeProperty> CreateEmployeeQuery()
+    {
+        return new Query<EmployeeProperty>().BeginPredicate().Where(EmployeeProperty.Name).StartsWith(_employeeMarker + " ");
+    }
+
+    private static PredicateBuilder<AllTypeProperty> CreateDateQuery()
+    {
+        return new Query<AllTypeProperty>().BeginPredicate().Where(AllTypeProperty.VarCharCol).Equals(_dateMarker);
+    }
+
+    /// <summary>
+    /// The 14th at 23:59:59, the 15th at midnight, the 16th at 08:00 (the date column holds only the days), written by the
+    /// generated insert. Two more written as plain text: December 10th as '2026-12-10' and as '2026-12-10T10:00:00'.
+    /// </summary>
+    private static void InsertDateRows(SFTest.Repository.Interfaces.TestDb.Main.IAllTypeRepository allTypes, string connectionString)
+    {
+        allTypes.Create(CreateDateRow(1, new DateTime(2026, 11, 14), new DateTime(2026, 11, 14, 23, 59, 59)));
+        allTypes.Create(CreateDateRow(2, new DateTime(2026, 11, 15), new DateTime(2026, 11, 15, 0, 0, 0)));
+        allTypes.Create(CreateDateRow(3, new DateTime(2026, 11, 16), new DateTime(2026, 11, 16, 8, 0, 0)));
+
+        var sql = new StringBuilder();
+        sql.Append("INSERT INTO AllTypes (BigIntCol, GuidCol, VarCharCol, DateCol, DateTime2Col) VALUES ");
+        sql.Append($"(11, '00000000-0000-0000-0000-000000000011', '{_dateMarker}', '2026-12-10', '2026-12-10'), ");
+        sql.Append($"(12, '00000000-0000-0000-0000-000000000012', '{_dateMarker}', '2026-12-10T10:00:00', '2026-12-10T10:00:00');");
+        Execute(connectionString, sql.ToString());
+    }
+
+    private static AllType CreateDateRow(long number, DateTime date, DateTime dateTime)
+    {
+        return new AllType { BigIntCol = number, GuidCol = Guid.NewGuid(), VarCharCol = _dateMarker, DateCol = date, DateTime2Col = dateTime };
+    }
+
+    /// <summary>
+    /// The rows: Nov 14th, Nov 15th, Nov 16th and two on Dec 10th. The filter values are at 15:30: only their day counts.
+    /// </summary>
+    private static void CheckDateFilters(SFTest.Repository.Interfaces.TestDb.Main.IAllTypeRepository allTypes, string column, Prop<AllTypeProperty, DateTime?> prop, bool holdsTime)
+    {
+        var the14th = new DateTime(2026, 11, 14, 15, 30, 0);
+        var the15th = new DateTime(2026, 11, 15, 15, 30, 0);
+        var the16th = new DateTime(2026, 11, 16, 15, 30, 0);
+        var theDec10 = new DateTime(2026, 12, 10, 15, 30, 0);
+
+        //date parts
+        CheckCount($"year 2026, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsYear(2026).EndPredicate())), 5);
+        CheckCount($"year 2025, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsYear(2025).EndPredicate())), 0);
+        CheckCount($"month 11, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsMonth(11).EndPredicate())), 3);
+        CheckCount($"month 12, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsMonth(12).EndPredicate())), 2);
+        CheckCount($"after month 11, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanMonth(11).EndPredicate())), 2);
+        CheckCount($"day 15, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsDay(15).EndPredicate())), 1);
+        CheckCount($"day 10, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsDay(10).EndPredicate())), 2);
+        Pass($"date parts, {column}");
+
+        //Equals with the stored value: the date text form must not matter. A date column holds only the day, so both Dec 10th
+        //rows match a midnight and a 10:00 value; a datetime2 column tells them apart.
+        var dec10Matches = holdsTime ? 1 : 2;
+        CheckCount($"equals the 15th at midnight, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).Equals(new DateTime(2026, 11, 15)).EndPredicate())), 1);
+        CheckCount($"equals Dec 10th at midnight (stored as a date), {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).Equals(new DateTime(2026, 12, 10)).EndPredicate())), dec10Matches);
+        CheckCount($"equals Dec 10th at 10:00 (stored with a time), {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).Equals(new DateTime(2026, 12, 10, 10, 0, 0)).EndPredicate())), dec10Matches);
+        Pass($"date Equals, {column}");
+
+        //date comparisons: only the day counts
+        CheckCount($"date equals the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsDate(the15th).EndPredicate())), 1);
+        CheckCount($"date equals Dec 10th, both text forms, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).EqualsDate(theDec10).EndPredicate())), 2);
+        CheckCount($"date not equal to the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).NotEqualsDate(the15th).EndPredicate())), 4);
+        CheckCount($"date after the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanDate(the15th).EndPredicate())), 3);
+        //the 15th at midnight is after the 14th
+        CheckCount($"date after the 14th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanDate(the14th).EndPredicate())), 4);
+        CheckCount($"date on or after the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanOrEqualsDate(the15th).EndPredicate())), 4);
+        CheckCount($"date before the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).LessThanDate(the15th).EndPredicate())), 1);
+        CheckCount($"date before the 16th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).LessThanDate(the16th).EndPredicate())), 2);
+        CheckCount($"date on or before the 15th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).LessThanOrEqualsDate(the15th).EndPredicate())), 2);
+        //the 14th at 23:59:59 is on the 14th; the 15th at midnight is not
+        CheckCount($"date on or before the 14th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).LessThanOrEqualsDate(the14th).EndPredicate())), 1);
+        Pass($"date comparisons, {column}");
+
+        //date ranges
+        CheckCount($"range 14th up to the 16th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanOrEqualsDate(the14th).Where(prop).LessThanDate(the16th).EndPredicate())), 2);
+        CheckCount($"range Dec 10th only, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanOrEqualsDate(theDec10).Where(prop).LessThanOrEqualsDate(theDec10).EndPredicate())), 2);
+        CheckCount($"range the 15th to Dec 10th, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanOrEqualsDate(the15th).Where(prop).LessThanOrEqualsDate(theDec10).EndPredicate())), 4);
+        CheckCount($"range with a time, Dec 10th at 09:00 to 11:00, {column}", CountRows(allTypes.ToList(CreateDateQuery().Where(prop).GreaterThanOrEquals(new DateTime(2026, 12, 10, 9, 0, 0)).Where(prop).LessThanOrEquals(new DateTime(2026, 12, 10, 11, 0, 0)).EndPredicate())), dec10Matches);
+        Pass($"date ranges, {column}");
+    }
+
+    #endregion
+
+    #region Order and paging
+
+    private static async Task RunOrderAndPagingAsync(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Main;
+        var regions = schema.Region;
+        var stores = schema.Store;
+
+        //order by, both directions
+        var ascending = regions.ToList(CreateCountryQuery(_country).BeginSorting().OrderBy(RegionProperty.RegionCode).EndSorting());
+        CheckCount("order by ascending", CountRows(ascending), _regionCount);
+        CheckText("order by ascending, first", ascending[0].RegionCode, "R01");
+        CheckText("order by ascending, last", ascending[_regionCount - 1].RegionCode, ComposeRegionCode(_regionCount));
+        var descending = regions.ToList(CreateCountryQuery(_country).BeginSorting().OrderByDescending(RegionProperty.RegionCode).EndSorting());
+        CheckText("order by descending, first", descending[0].RegionCode, ComposeRegionCode(_regionCount));
+        Pass("order by");
+
+        //order by a string, descending
+        var twoColumns = schema.Employee.ToList(CreateEmployeeQuery().EndPredicate().BeginSorting().OrderByDescending(EmployeeProperty.Name).EndSorting());
+        CheckText("order by name descending, first", twoColumns[0].Name, _employeeMarker + " carl smith");
+        CheckText("order by name descending, last", twoColumns[2].Name, _employeeMarker + " Anna Smith");
+        Pass("order by a string, descending");
+
+        //Top
+        var top = regions.Top(5, CreateCountryQuery(_country).BeginSorting().OrderBy(RegionProperty.RegionCode).EndSorting());
+        CheckCount("Top 5", CountRows(top), 5);
+        CheckText("Top 5, the last", top[4].RegionCode, "R05");
+        var topAsync = await regions.TopAsync(3, CreateCountryQuery(_country).BeginSorting().OrderByDescending(RegionProperty.RegionCode).EndSorting());
+        CheckCount("Top 3 async", CountRows(topAsync), 3);
+        CheckText("Top 3 async, the first", topAsync[0].RegionCode, ComposeRegionCode(_regionCount));
+        Pass("Top");
+
+        //page 2 of 3 with the total: R11 to R20
+        var withTotal = CreateRegionPage(2, true);
+        CheckRegions("page with the total", regions.ToList(withTotal), 11);
+        CheckTotal("page with the total", withTotal.RecordCount, withTotal.PageCount, _regionCount, 3);
+
+        var withTotalAsync = CreateRegionPage(2, true);
+        CheckRegions("page with the total, async", await regions.ToListAsync(withTotalAsync), 11);
+        CheckTotal("page with the total, async", withTotalAsync.RecordCount, withTotalAsync.PageCount, _regionCount, 3);
+
+        //the last page has 5 rows
+        CheckRegions("last page", regions.ToList(CreateRegionPage(3, true)), 21);
+        CheckRegions("page without the total", regions.ToList(CreateRegionPage(1, false)), 1);
+
+        //a to-many navigation property on a paged query
+        var withStores = CreateRegionPage(2, true).BeginNavProps().Append(RegionNavProperty.Stores).EndNavProps();
+        var regionsWithStores = regions.ToList(withStores);
+        CheckRegions("page with a to-many navigation property", regionsWithStores, 11);
+        foreach(var region in regionsWithStores)
+        {
+            if(region.Stores == null || region.Stores.Count != _storesPerRegion)
+                throw new InvalidOperationException($"page with a to-many navigation property: {region.RegionCode} has {CountRows(region.Stores)} stores, expected {_storesPerRegion}");
+        }
+
+        Pass("page with a to-many navigation property, its rows");
+        //the navigation property's result set must not change the page's total
+        CheckTotal("page with a to-many navigation property", withStores.RecordCount, withStores.PageCount, _regionCount, 3);
+
+        //a to-one navigation property on a paged query, sync and async
+        var storePage = CreateStorePage();
+        CheckStores("page with a to-one navigation property", stores.ToList(storePage));
+        CheckTotal("page with a to-one navigation property", storePage.RecordCount, storePage.PageCount, _regionCount * _storesPerRegion, 5);
+
+        var storePageAsync = CreateStorePage();
+        CheckStores("page with a to-one navigation property, async", await stores.ToListAsync(storePageAsync));
+
+        //two levels of navigation properties
+        CheckTwoLevels(stores, regions);
+    }
+
+    private static void CheckTwoLevels(SFTest.Repository.Interfaces.TestDb.Main.IStoreRepository stores, SFTest.Repository.Interfaces.TestDb.Main.IRegionRepository regions)
+    {
+        var top = stores.Top(3, CreateStoresWithRegionStores());
+        if(top == null || top.Count != 3)
+            throw new InvalidOperationException($"Top with two levels of navigation properties: {CountRows(top)} rows, expected 3");
+
+        foreach(var store in top)
+        {
+            if(store.Region == null || !string.Equals(store.Region.RegionCode, store.RegionCode, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Top with two levels of navigation properties: store {store.Name} has no region or the wrong one");
+            if(store.Region.Stores == null || store.Region.Stores.Count != _storesPerRegion)
+                throw new InvalidOperationException($"Top with two levels of navigation properties: the region of {store.Name} has {CountRows(store.Region.Stores)} stores, expected {_storesPerRegion}");
+        }
+
+        Pass("Top with two levels of navigation properties");
+
+        //a page of regions, their stores, and each store's region
+        var regionPage = CreateRegionPage(2, true).BeginNavProps().Append(RegionNavProperty.Stores).Then(StoreNavProperty.Region).EndNavProps();
+        var regionRows = regions.ToList(regionPage);
+        CheckRegions("page with two levels of navigation properties", regionRows, 11);
+        foreach(var region in regionRows)
+        {
+            if(region.Stores == null || region.Stores.Count != _storesPerRegion)
+                throw new InvalidOperationException($"page with two levels of navigation properties: {region.RegionCode} has {CountRows(region.Stores)} stores, expected {_storesPerRegion}");
+
+            foreach(var store in region.Stores)
+            {
+                if(store.Region == null || !string.Equals(store.Region.RegionCode, region.RegionCode, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"page with two levels of navigation properties: store {store.Name} has no region or the wrong one");
+            }
+        }
+
+        Pass("page with two levels of navigation properties, every store's region");
+    }
+
+    private static Query<StoreProperty> CreateStoresWithRegionStores()
+    {
+        return new Query<StoreProperty>()
+            .BeginPredicate().Where(StoreProperty.CountryCode).Equals(_country).EndPredicate()
+            .BeginSorting().OrderBy(StoreProperty.Name).EndSorting()
+            .BeginNavProps().Append(StoreNavProperty.Region).Then(RegionNavProperty.Stores).EndNavProps();
+    }
+
+    private static Query<RegionProperty> CreateRegionPage(int pageNumber, bool returnTotal)
+    {
+        return new Query<RegionProperty>()
+            .BeginPredicate().Where(RegionProperty.CountryCode).Equals(_country).EndPredicate()
+            .BeginSorting().OrderBy(RegionProperty.RegionCode).EndSorting()
+            .BeginPagination().PageSize(10).PageNumber(pageNumber).ReturnTotalCount(returnTotal).EndPagination();
+    }
+
+    private static Query<StoreProperty> CreateStorePage()
+    {
+        return new Query<StoreProperty>()
+            .BeginPredicate().Where(StoreProperty.CountryCode).Equals(_country).EndPredicate()
+            .BeginSorting().OrderBy(StoreProperty.Name).EndSorting()
+            .BeginPagination().PageSize(10).PageNumber(1).ReturnTotalCount(true).EndPagination()
+            .BeginNavProps().Append(StoreNavProperty.Region).EndNavProps();
+    }
+
+    private static void CheckRegions(string name, List<Region> rows, int first)
+    {
+        var expected = Math.Min(10, _regionCount - first + 1);
+        if(rows == null || rows.Count != expected)
+            throw new InvalidOperationException($"{name}: {CountRows(rows)} rows, expected {expected}");
+
+        for(var i = 0; i < rows.Count; i++)
+        {
+            var code = ComposeRegionCode(first + i);
+            if(!string.Equals(rows[i].RegionCode, code, StringComparison.Ordinal) || !string.Equals(rows[i].Name, "Paging " + code, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{name}: row {i} is {rows[i].RegionCode} / {rows[i].Name}, expected {code}");
+        }
+
+        Pass(name);
+    }
+
+    private static void CheckStores(string name, List<Store> rows)
+    {
+        if(rows == null || rows.Count != 10)
+            throw new InvalidOperationException($"{name}: {CountRows(rows)} rows, expected 10");
+
+        foreach(var store in rows)
+        {
+            if(store.Region == null || !string.Equals(store.Region.RegionCode, store.RegionCode, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{name}: store {store.Name} has no region or the wrong one");
+        }
+
+        Pass(name);
+    }
+
+    private static void CheckTotal(string name, double recordCount, int pageCount, int expectedRecords, int expectedPages)
+    {
+        if(recordCount != expectedRecords || pageCount != expectedPages)
+            throw new InvalidOperationException($"{name}: total {recordCount} in {pageCount} pages, expected {expectedRecords} in {expectedPages}");
+
+        Pass(name + ", the total");
+    }
+
+    #endregion
+
+    #region Navigation properties
+
+    private static async Task RunNavPropsAsync(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Main;
+
+        //Store to Region: a foreign key over two columns
+        var storeQuery = new Query<StoreProperty>().BeginPredicate().Where(StoreProperty.Name).Equals("Paging R03 store 1").EndPredicate().BeginNavProps().Append(StoreNavProperty.Region).EndNavProps();
+        var store = schema.Store.Single(storeQuery);
+        if(store.Region == null || !string.Equals(store.Region.RegionCode, "R03", StringComparison.Ordinal) || !string.Equals(store.Region.CountryCode, _country, StringComparison.Ordinal) || !string.Equals(store.Region.Name, "Paging R03", StringComparison.Ordinal))
+            throw new InvalidOperationException("navigation property Store to Region: wrong or missing region");
+
+        Pass("navigation property Store to Region");
+
+        //Region to Stores, with a collection initializer
+        var region = await schema.Region.ByPKAsync(_country, ComposeRegionCode(4), new NavProps<RegionProperty> { RegionNavProperty.Stores });
+        if(region == null || region.Stores == null || region.Stores.Count != _storesPerRegion)
+            throw new InvalidOperationException($"navigation property Region to Stores: {CountRows(region?.Stores)} stores, expected {_storesPerRegion}");
+
+        foreach(var child in region.Stores)
+        {
+            if(!string.Equals(child.RegionCode, ComposeRegionCode(4), StringComparison.Ordinal))
+                throw new InvalidOperationException($"navigation property Region to Stores: store {child.Name} is in region {child.RegionCode}");
+        }
+
+        Pass("navigation property Region to Stores");
+
+        //two foreign keys to one table
+        var warehouses = schema.Warehouse.ToList(new Query<WarehouseProperty>().BeginPredicate().Where(WarehouseProperty.Name).StartsWith(_warehouseMarker + " ").EndPredicate().BeginSorting().OrderBy(WarehouseProperty.Id).EndSorting());
+        CheckCount("the two warehouses", CountRows(warehouses), 2);
+        var from = warehouses[0];
+        var to = warehouses[1];
+        var shipmentQuery = new Query<ShipmentProperty>().BeginPredicate().Where(ShipmentProperty.FromWarehouseId).Equals((int)from.Id).EndPredicate().BeginNavProps().Append(ShipmentNavProperty.Warehouse).Append(ShipmentNavProperty.Warehouse1).EndNavProps();
+        var shipment = schema.Shipment.Single(shipmentQuery);
+        if(shipment.Warehouse == null || shipment.Warehouse.Id != from.Id || !string.Equals(shipment.Warehouse.Name, from.Name, StringComparison.Ordinal))
+            throw new InvalidOperationException("navigation property Shipment to Warehouse (from): wrong or missing warehouse");
+
+        if(shipment.Warehouse1 == null || shipment.Warehouse1.Id != to.Id || !string.Equals(shipment.Warehouse1.Name, to.Name, StringComparison.Ordinal))
+            throw new InvalidOperationException("navigation property Shipment to Warehouse1 (to): wrong or missing warehouse");
+
+        Pass("navigation properties Shipment to Warehouse and Warehouse1");
+
+        //and back: each warehouse's shipments through its own foreign key
+        var fromWithShipments = await schema.Warehouse.ByPKAsync(from.Id, new NavProps<WarehouseProperty> { WarehouseNavProperty.Shipments });
+        var toWithShipments = await schema.Warehouse.ByPKAsync(to.Id, new NavProps<WarehouseProperty> { WarehouseNavProperty.Shipments1 });
+        if(CountRows(fromWithShipments.Shipments) != 1 || CountRows(toWithShipments.Shipments1) != 1)
+            throw new InvalidOperationException($"navigation properties Warehouse to Shipments: {CountRows(fromWithShipments.Shipments)} and {CountRows(toWithShipments.Shipments1)} shipments, expected 1 and 1");
+
+        Pass("navigation properties Warehouse to Shipments and Shipments1");
+
+        //the self reference: an employee and its manager
+        var employees = schema.Employee.ToList(CreateEmployeeQuery().EndPredicate().BeginSorting().OrderBy(EmployeeProperty.Id).EndSorting().BeginNavProps().Append(EmployeeNavProperty.Employee1).EndNavProps());
+        CheckCount("employees with managers", CountRows(employees), 3);
+        if(employees[0].Employee1 != null)
+            throw new InvalidOperationException("navigation property Employee manager: the first employee has no manager but one came back");
+
+        for(var i = 1; i < 3; i++)
+        {
+            if(employees[i].Employee1 == null || employees[i].Employee1.Id != employees[0].Id || !string.Equals(employees[i].Employee1.Name, employees[0].Name, StringComparison.Ordinal))
+                throw new InvalidOperationException($"navigation property Employee manager: employee {employees[i].Name} has the wrong manager");
+        }
+
+        Pass("navigation property Employee manager (self reference)");
+    }
+
+    #endregion
+
+    #region Views
+
+    private static async Task RunViewsAsync(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Main;
+
+        var rows = schema.StoreRegion.ToList(new Query<StoreRegionProperty>().BeginPredicate().Where(StoreRegionProperty.CountryCode).Equals(_country).EndPredicate().BeginSorting().OrderBy(StoreRegionProperty.Name).EndSorting());
+        CheckCount("view StoreRegions", CountRows(rows), _regionCount * _storesPerRegion);
+        CheckText("view StoreRegions, first Name", rows[0].Name, "Paging R01 store 1");
+        CheckText("view StoreRegions, first RegionName", rows[0].RegionName, "Paging R01");
+        CheckText("view StoreRegions, first CountryCode", rows[0].CountryCode, _country);
+        if(rows[0].Id == null || rows[0].Id <= 0)
+            throw new InvalidOperationException("view StoreRegions: the Id is empty");
+
+        Pass("view StoreRegions");
+
+        var topAsync = await schema.StoreRegion.TopAsync(4, new Query<StoreRegionProperty>().BeginPredicate().Where(StoreRegionProperty.CountryCode).Equals(_country).EndPredicate().BeginSorting().OrderByDescending(StoreRegionProperty.Name).EndSorting());
+        CheckCount("view StoreRegions, Top async", CountRows(topAsync), 4);
+        CheckText("view StoreRegions, Top async, the first", topAsync[0].Name, $"Paging {ComposeRegionCode(_regionCount)} store {_storesPerRegion}");
+        Pass("view StoreRegions, Top async");
+
+        //a view over the self reference
+        var directory = schema.EmployeeDirectory.ToList(new Query<EmployeeDirectoryProperty>().BeginPredicate().Where(EmployeeDirectoryProperty.Name).Equals(_employeeMarker + " BOB JONES").EndPredicate());
+        CheckCount("view EmployeeDirectory", CountRows(directory), 1);
+        CheckText("view EmployeeDirectory, ManagerName", directory[0].ManagerName, _employeeMarker + " Anna Smith");
+        Pass("view EmployeeDirectory");
+    }
+
+    #endregion
+
+    #region Checks and helpers
+
+    private static void Pass(string name)
+    {
+        Console.WriteLine("PASS " + name);
+    }
+
+    private static int CountRows<T>(List<T> rows)
+    {
+        return rows == null ? 0 : rows.Count;
+    }
+
+    private static void CheckCount(string name, int actual, int expected)
+    {
+        if(actual != expected)
+            throw new InvalidOperationException($"{name}: {actual} rows, expected {expected}");
+    }
+
+    private static void CheckText(string name, string actual, string expected)
+    {
+        if(!string.Equals(actual, expected, StringComparison.Ordinal))
+            throw new InvalidOperationException($"{name}: got {actual}, expected {expected}");
+    }
+
+    private static PredicateBuilder<RegionProperty> CreateCountryPredicate(string country)
+    {
+        return new Query<RegionProperty>().BeginPredicate().Where(RegionProperty.CountryCode).Equals(country);
+    }
+
+    private static Query<RegionProperty> CreateCountryQuery(string country)
+    {
+        return CreateCountryPredicate(country).EndPredicate();
+    }
+
+    private static Query<StoreProperty> FindStores(string country)
+    {
+        return new Query<StoreProperty>().BeginPredicate().Where(StoreProperty.CountryCode).Equals(country).EndPredicate();
+    }
+
+    private static string ComposeRegionCode(int number)
+    {
+        return "R" + number.ToString("00", CultureInfo.InvariantCulture);
+    }
+
+    #endregion
+
+    #region Plain SQL
+
+    private static void DeleteTestRows(string connectionString)
+    {
+        var sql = new StringBuilder();
+        //the update trigger writes audit rows, so the employees go first and the audit rows last
+        sql.Append($"UPDATE Employee SET ManagerId = NULL WHERE Name LIKE '{_employeeMarker}%';");
+        sql.Append($"DELETE FROM AuditLog WHERE Message IN (SELECT 'Employee changed: ' || Id FROM Employee WHERE Name LIKE '{_employeeMarker}%');");
+        sql.Append($"DELETE FROM Employee WHERE Name LIKE '{_employeeMarker}%';");
+        sql.Append($"DELETE FROM Shipment WHERE FromWarehouseId IN (SELECT Id FROM Warehouse WHERE Name LIKE '{_warehouseMarker}%') OR ToWarehouseId IN (SELECT Id FROM Warehouse WHERE Name LIKE '{_warehouseMarker}%');");
+        sql.Append($"DELETE FROM Warehouse WHERE Name LIKE '{_warehouseMarker}%';");
+        sql.Append($"DELETE FROM Store WHERE CountryCode IN ('{_country}', '{_singleCountry}');");
+        sql.Append($"DELETE FROM Region WHERE CountryCode IN ('{_country}', '{_singleCountry}');");
+        sql.Append($"DELETE FROM AllTypes WHERE VarCharCol IN ('{_typesMarker}', '{_dateMarker}');");
+        //the audit rows of the employees this run created (some are deleted by the cases)
+        foreach(var id in _employeeIds)
+            sql.Append($"DELETE FROM AuditLog WHERE Message = 'Employee changed: {id.ToString(CultureInfo.InvariantCulture)}';");
+
+        Execute(connectionString, sql.ToString());
+    }
+
+    private static void Execute(string connectionString, string sql)
+    {
+        using(var connection = new SqliteConnection(connectionString))
+        {
+            connection.Open();
+            using(var command = connection.CreateCommand())
+            {
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+        }
+    }
+
+    #endregion
+}

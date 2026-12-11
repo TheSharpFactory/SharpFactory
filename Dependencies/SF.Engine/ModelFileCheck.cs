@@ -77,6 +77,21 @@ public static class ModelFileCheck
             }
         }
 
+        var first = true;
+        var kind = DatabaseKind.SqlServer;
+        foreach(var model in container.Models)
+        {
+            if(first)
+            {
+                kind = model.ConInfo.Kind;
+                first = false;
+            }
+            else if(model.ConInfo.Kind != kind)
+            {
+                return "It mixes SQL Server and SQLite models: a model file has one database type.";
+            }
+        }
+
         return null;
     }
 

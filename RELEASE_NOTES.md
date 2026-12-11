@@ -7,10 +7,45 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ## Unreleased
 
+### SQLite support (SF-240)
+
+Changes
+- The app and the command line work with SQLite. A new model file chooses SQL Server or SQLite on the Connect step
+  (`ConnectionInfo.Kind`: `DatabaseKind.SqlServer = 0`, which is never written, so existing model files do not
+  change; `Sqlite = 1`). A model file holds one type: `ModelValidation` refuses a model of the other type and
+  `ModelFileCheck` refuses a file that mixes them. For SQLite the user picks the file (Browse, or a path pasted with
+  the quotes Explorer's "Copy as path" adds); the Update wizard, the Models page and `sharpfactory info`/`update` show
+  "SQLite file <path>".
+- Generated code runs on SQLite. A SQLite model file generates the SQLite SQL engine (`SF.CodeGenerator/Sqlite`,
+  copies of the SQL Server templates): name and value parameters, `LIMIT`/`OFFSET` paging with
+  `COUNT(*) OVER() AS TRC_Internal`, `INSERT … RETURNING`, `DELETE FROM`, date compares through `date()` and
+  `julianday()` (so dates another tool stored in another text form still match), `||` in LIKE, and case-insensitive
+  StartsWith/EndsWith that treat `%` literally. RepositoryBase and the repositories use Microsoft.Data.Sqlite through
+  aliases, and Sync adds `Microsoft.Data.Sqlite` 11.0.1 to the Repository project. SQL Server output is byte-identical:
+  a golden test of the 174 generated files guards it.
+- SQLite's schema is written `Main` in the model (`AppDb.Main.Customer`), PascalCase like the rest of the generated C#
+  (the user, 2026-12-11).
+- `SF.Engine.IModelSource` and `ModelUpdater.Update(..., source)`; in `SF.Sqlite`, `SqliteModelUpdater` and
+  `ModelReaders`, which validates, reads, builds and updates by type. The SQLite connection check needs the file to
+  exist and open as a SQLite database, and creates nothing.
+- Release: the command line's single-file publish now includes its native libraries
+  (`IncludeNativeLibrariesForSelfExtract`, as the app's already did). Without it the copy of the command line in the
+  app download had neither SQLite's native library nor `Microsoft.Data.SqlClient.SNI.dll`, which SqlClient needs on
+  Windows. THIRD-PARTY-NOTICES lists Microsoft.Data.Sqlite (MIT), SQLitePCLRaw (Apache 2.0) and SQLite (public
+  domain).
+- Tests: `SqliteRuntimeTests` compiles the generated SQLite code with warnings as errors and runs a 67-case program
+  against a real SQLite file (inserts, every column type, filters, dates, paging, navigation properties, views);
+  `SqliteWizardTests` and `SqliteWizardScreenTests` drive the wizards headless. SF.Tests 205, SF.Sqlite.Tests 262,
+  SF.App.Tests 144, all in CI.
+- The SQLite screens were sketched by a designer agent and graded by three judge agents on one scorecard until all
+  three signed off (means 8.8, 8.9 and 8.0).
+- Plan and work: eight waves of small tasks on disjoint files, every line reviewed, and a Sonnet 5.5 review of each
+  wave whose findings were fact checked before any was taken.
+
 ### SQLite schema reader (SF-239)
 
 Changes
-- New projects `Dependencies/SF.Sqlite` (Microsoft.Data.Sqlite 10.0.14) and `Tests/SF.Sqlite.Tests`; no existing
+- New projects `Dependencies/SF.Sqlite` (Microsoft.Data.Sqlite 11.0.1) and `Tests/SF.Sqlite.Tests`; no existing
   project references them and no existing file changed apart from `SF.slnx` and the two CI workflows, which now build
   and run the new tests (the user, 2026-12-10).
 - `SqliteModelBuilder` (`CreateConnectionInfo`, `ReadDatabaseObjects`, `Populate`) builds tables and views the way

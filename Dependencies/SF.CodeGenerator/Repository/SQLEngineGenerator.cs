@@ -29,21 +29,43 @@ public static partial class RepoGenerator
             "DatabaseUpdate.cs"
         };
 
+        private static readonly string[] _sqliteFileNames = new string[]
+        {
+            "Database.cs",
+            "DatabaseDelete.cs",
+            "DatabaseFunction.cs",
+            "DatabaseInsert.cs",
+            "DatabaseSelect.cs",
+            "DatabaseSelectWhere.cs",
+            "DatabaseSequence.cs",
+            "DatabaseStoredProc.cs",
+            "DatabaseUpdate.cs"
+        };
+
         private static readonly Dictionary<string, string> _fileContents = new Dictionary<string, string>(8);
+
+        private static readonly Dictionary<string, string> _sqliteFileContents = new Dictionary<string, string>(9);
 
         public static Dictionary<string, string> Generate(ModelContainer modelContainer)
         {
-            LoadFileContents();
+            if(Common.IsSqlite(modelContainer))
+            {
+                LoadFileContents(_sqliteFileNames, _sqliteFileContents, "SF.CodeGeneration.Sqlite.");
 
-            return PrepareFiles(modelContainer);
+                return PrepareFiles(modelContainer, _sqliteFileNames, _sqliteFileContents);
+            }
+
+            LoadFileContents(_fileNames, _fileContents, "SF.CodeGeneration.");
+
+            return PrepareFiles(modelContainer, _fileNames, _fileContents);
         }
 
-        private static void LoadFileContents()
+        private static void LoadFileContents(string[] fileNames, Dictionary<string, string> fileContents, string resourcePrefix)
         {
-            var count = _fileNames.Length;
+            var count = fileNames.Length;
 
             //all files have been loaded
-            if(_fileContents.Count == count)
+            if(fileContents.Count == count)
                 return;
 
             //get the assembly
@@ -51,36 +73,36 @@ public static partial class RepoGenerator
 
             for(var i = 0; i < count; i++)
             {
-                var fileName = _fileNames[i];
+                var fileName = fileNames[i];
 
                 //skip the ones that have already been added
-                if(_fileContents.ContainsKey(fileName))
+                if(fileContents.ContainsKey(fileName))
                     continue;
 
                 //component name plus the file name
-                using(var stream = assembly.GetManifestResourceStream($"SF.CodeGeneration.{fileName}"))
+                using(var stream = assembly.GetManifestResourceStream(resourcePrefix + fileName))
                 {
                     using(var reader = new StreamReader(stream))
                     {
                         var content = reader.ReadToEnd();
 
-                        _fileContents.Add(fileName, content);
+                        fileContents.Add(fileName, content);
                     }
                 }
             }
         }
 
-        private static Dictionary<string, string> PrepareFiles(ModelContainer modelContainer)
+        private static Dictionary<string, string> PrepareFiles(ModelContainer modelContainer, string[] fileNames, Dictionary<string, string> fileContents)
         {
-            var count = _fileNames.Length;
+            var count = fileNames.Length;
 
             var result = new Dictionary<string, string>(count);
 
             for(var i = 0; i < count; i++)
             {
-                var name = _fileNames[i];
+                var name = fileNames[i];
 
-                result.Add(name, PrepareFile(modelContainer, _fileContents[name]));
+                result.Add(name, PrepareFile(modelContainer, fileContents[name]));
             }
 
             return result;

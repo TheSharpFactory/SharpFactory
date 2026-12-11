@@ -206,7 +206,7 @@ CREATE TABLE Plain (A INT, B TEXT);
                 names.Sort(StringComparer.InvariantCulture);
                 var tables = new Dictionary<string, DbObject>(StringComparer.Ordinal);
                 foreach(var name in names)
-                    tables.Add(name, new DbObject { Name = name, SchemaName = "main", Type = DbObjectType.Table, IsSelected = true });
+                    tables.Add(name, new DbObject { Name = name, SchemaName = "Main", Type = DbObjectType.Table, IsSelected = true });
 
                 var schemas = new Dictionary<string, Dictionary<string, DbObject>>(StringComparer.Ordinal);
                 schemas.Add(SqliteSchema.SchemaName, tables);

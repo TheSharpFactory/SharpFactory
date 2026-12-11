@@ -3,6 +3,7 @@ using SF.Models;
 using SF.Utils;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 #endregion
 
@@ -17,6 +18,9 @@ public static class ModelValidation
     public const string ModelNameExists = "A model with this name already exists. Choose a different name.";
     public const string ModelNameIsRootNamespace = "The model name cannot be the same as the root namespace.";
     public const string ServerRequired = "Database server is required.";
+    public const string SqliteFileRequired = "Choose a database file.";
+    public const string SqliteFileNotFound = "The SQLite file does not exist.";
+    public const string KindDiffersFromFile = "This model file holds {0} models: a model file has one database type.";
     public const string DatabaseRequired = "Database name is required.";
     public const string DatabaseIsMaster = "The master database cannot be used: choose the application's database.";
     public const string DatabaseNameNotSupported = "The database name has characters that are not supported: use only letters, digits, '_' and spaces.";
@@ -37,8 +41,18 @@ public static class ModelValidation
         if(validateModelUnique && modelContainer != null && modelContainer.Models.Contains(modelName))
             result.Add(ModelNameExists);
 
-        if(string.IsNullOrWhiteSpace(conInfo.Server))
+        var isSqlite = conInfo.Kind == DatabaseKind.Sqlite;
+        if(isSqlite)
+        {
+            if(string.IsNullOrWhiteSpace(conInfo.Server))
+                result.Add(SqliteFileRequired);
+            else if(!File.Exists(conInfo.Server))
+                result.Add(SqliteFileNotFound);
+        }
+        else if(string.IsNullOrWhiteSpace(conInfo.Server))
+        {
             result.Add(ServerRequired);
+        }
 
         if(string.IsNullOrWhiteSpace(conInfo.Database))
             result.Add(DatabaseRequired);
@@ -47,7 +61,7 @@ public static class ModelValidation
         else if(!NameRules.IsSupportedObjectName(conInfo.Database))
             result.Add(DatabaseNameNotSupported);
 
-        if(conInfo.DisableIntegratedSecurity.HasValue && conInfo.DisableIntegratedSecurity.Value)
+        if(!isSqlite && conInfo.DisableIntegratedSecurity.HasValue && conInfo.DisableIntegratedSecurity.Value)
         {
             if(string.IsNullOrWhiteSpace(conInfo.User))
                 result.Add(UserRequired);
@@ -56,7 +70,33 @@ public static class ModelValidation
                 result.Add(PasswordRequired);
         }
 
+        AddKindMessage(result, modelContainer, modelName, conInfo.Kind);
         return result;
+    }
+
+    /// <summary>
+    /// A model file holds one database type: adds a message when another model of the file has a different one.
+    /// </summary>
+    private static void AddKindMessage(List<string> result, ModelContainer modelContainer, string modelName, DatabaseKind kind)
+    {
+        if(modelContainer == null || modelContainer.Models == null)
+            return;
+
+        foreach(var other in modelContainer.Models)
+        {
+            if(other == null || other.ConInfo == null)
+                continue;
+
+            if(string.Equals(other.Name, modelName, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if(other.ConInfo.Kind == kind)
+                continue;
+
+            var fileKind = other.ConInfo.Kind == DatabaseKind.Sqlite ? "SQLite" : "SQL Server";
+            result.Add(string.Format(CultureInfo.InvariantCulture, KindDiffersFromFile, fileKind));
+            return;
+        }
     }
 
     /// <summary>

@@ -29,17 +29,20 @@
       <ScrollViewer Name="WizardBody" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
         <Panel Margin="24,20">
           <!-- 1. connection summary -->
-          <StackPanel Spacing="10" IsVisible="{Binding IsSummaryStep}" MaxWidth="680" HorizontalAlignment="Left">
-            <TextBlock Classes="subtle" TextWrapping="Wrap" Text="Next connects to this database and reads the model's objects again, so you can choose which ones to keep. The model's layers and connection stay as they are." />
+          <StackPanel Spacing="10" IsVisible="{Binding IsSummaryStep}" MaxWidth="1000">
+            <TextBlock Classes="subtle" TextWrapping="Wrap" IsVisible="{Binding IsSqlServer}" Text="Next connects to this database and reads the model's objects again, so you can choose which ones to keep. The model's layers and connection stay as they are." />
+            <TextBlock Classes="subtle" TextWrapping="Wrap" IsVisible="{Binding IsSqlite}" Text="Next opens this database file and reads its tables and views again, so you can choose which ones to keep. The model's layers and connection stay as they are." />
             <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,8,0,0">
               <TextBlock Classes="subtle" Text="Model" />
               <TextBlock Grid.Column="1" Name="SummaryName" FontWeight="SemiBold" Text="{Binding Model.Name}" />
-              <TextBlock Grid.Row="1" Classes="subtle" Text="Server" Margin="0,8,0,0" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Model.ConInfo.Server}" Margin="0,8,0,0" />
-              <TextBlock Grid.Row="2" Classes="subtle" Text="Database" Margin="0,8,0,0" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Model.ConInfo.Database}" Margin="0,8,0,0" />
-              <TextBlock Grid.Row="3" Classes="subtle" Text="Sign-in" Margin="0,8,0,0" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Name="SummarySignIn" Text="{Binding SignInText}" Margin="0,8,0,0" />
+              <TextBlock Grid.Row="1" Name="SummaryServerLabel" Classes="subtle" Text="Server" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Name="SummaryServer" Text="{Binding Model.ConInfo.Server}" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
+              <TextBlock Grid.Row="2" Classes="subtle" Text="Database" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Name="SummaryDatabase" Text="{Binding Model.ConInfo.Database}" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
+              <TextBlock Grid.Row="1" Classes="subtle" Text="Database file" Margin="0,8,0,0" IsVisible="{Binding IsSqlite}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Name="SummarySqliteFile" Text="{Binding SqliteFileText}" ToolTip.Tip="{Binding SqliteFileText}" TextWrapping="NoWrap" TextTrimming="PrefixCharacterEllipsis" Margin="0,8,0,0" IsVisible="{Binding IsSqlite}" />
+              <TextBlock Grid.Row="3" Classes="subtle" Text="Sign-in" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Name="SummarySignIn" Text="{Binding SignInText}" Margin="0,8,0,0" IsVisible="{Binding IsSqlServer}" />
             </Grid>
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsWorking}" Height="3" />
           </StackPanel>

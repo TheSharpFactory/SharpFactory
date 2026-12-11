@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\Common\SF.Common\SF.Common.csproj" />
     <ProjectReference Include="..\..\Dependencies\SF.Engine\SF.Engine.csproj" />
     <ProjectReference Include="..\..\Dependencies\SF.Models\SF.Models.csproj" />
+    <ProjectReference Include="..\..\Dependencies\SF.Sqlite\SF.Sqlite.csproj" />
     <ProjectReference Include="..\..\Dependencies\SF.Utils\SF.Utils.csproj" />
   </ItemGroup>
 

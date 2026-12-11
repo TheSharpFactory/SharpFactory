@@ -6,10 +6,10 @@
    Every column type is one of the five STRICT types (INT, INTEGER, REAL, TEXT, BLOB); ANY is never used. Mapping:
    - bit, tinyint, smallint, int, bigint -> INT; identity columns stay INTEGER PRIMARY KEY.
    - decimal(p,s), numeric(p,s), money, smallmoney, float, real -> REAL (precision and scale are dropped).
-   - char(n), varchar(n), nchar(n), nvarchar(n), text, ntext, date, time, datetime, datetime2, smalldatetime, datetimeoffset, uniqueidentifier, xml, sysname -> TEXT
+   - char(n), varchar(n), nchar(n), nvarchar(n), text, ntext, date, time, datetime, datetime2, smalldatetime, datetimeoffset, uniqueidentifier -> TEXT
      (lengths are dropped; the (max) lengths were already dropped in Coverage.sqlite.sql).
-   - binary(n), varbinary(n), varbinary, image, rowversion -> BLOB.
-   - Types the brief did not list: hierarchyid, geography, geometry and sql_variant -> BLOB (CLR/binary-valued types; ANY is not allowed).
+   - binary(n), varbinary(n), varbinary, image -> BLOB.
+   - The SQL Server-only columns are left out, as in Coverage.sqlite.sql.
 
    Differences from Coverage.sqlite.sql beyond the type names above:
    - Each table ends with STRICT.
@@ -19,7 +19,7 @@
      LongDefault.Blob keeps the X'AB...' default (BLOB).
    - A STRICT table rejects a value that does not fit its type, so inserting an invalid value fails here where the ordinary tables accept it. */
 
-/* every SQL Server column type, identity, defaults, rowversion, computed columns */
+/* the SQL Server column types a SQLite database can have, identity, defaults, computed columns */
 CREATE TABLE AllTypes (
     Id INTEGER PRIMARY KEY NOT NULL,
     BigIntCol INT NOT NULL,
@@ -33,7 +33,6 @@ CREATE TABLE AllTypes (
     DateTimeOffsetCol TEXT NULL,
     DecimalCol REAL NOT NULL DEFAULT 1.5,
     FloatCol REAL NULL,
-    HierarchyIdCol BLOB NULL,
     ImageCol BLOB NULL,
     IntNull INT NULL,
     MoneyCol REAL NULL,
@@ -46,8 +45,6 @@ CREATE TABLE AllTypes (
     SmallDateTimeCol TEXT NULL,
     SmallIntCol INT NULL,
     SmallMoneyCol REAL NULL,
-    SqlVariantCol BLOB NULL,
-    SysNameCol TEXT NULL,
     TextCol TEXT NULL,
     TimeCol TEXT NULL,
     TinyIntCol INT NULL,
@@ -56,10 +53,6 @@ CREATE TABLE AllTypes (
     VarBinaryMaxCol BLOB NULL,
     VarCharCol TEXT NULL,
     VarCharMaxCol TEXT NULL,
-    XmlCol TEXT NULL,
-    GeographyCol BLOB NULL,
-    GeometryCol BLOB NULL,
-    RowVersionCol BLOB NOT NULL,
     ComputedCol REAL GENERATED ALWAYS AS (DecimalCol * 2) VIRTUAL,
     PersistedComputedCol TEXT GENERATED ALWAYS AS (CAST(Id AS TEXT)) STORED
 ) STRICT;

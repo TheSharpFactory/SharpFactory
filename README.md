@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  C# data access generated from your SQL Server database.<br>
+  C# data access generated from your SQL Server or SQLite database.<br>
   Free and open source, forever. For Windows, macOS and Linux.
 </p>
 
@@ -24,10 +24,11 @@
   <a href="https://github.com/TheSharpFactory/SharpFactory/discussions">Questions</a>
 </p>
 
-The Sharp Factory is a database-first tool for SQL Server. It reverse engineers your tables, views, stored procedures,
-functions and sequences into plain C# data access code in your solution: entities, repositories, typed queries
-(filtering, sorting, paging, navigation properties) and a repository container. When the database changes, Update
-reads it again, and Sync shows you a diff of the generated files and writes only the ones that changed.
+The Sharp Factory is a database-first tool for SQL Server and SQLite. It reverse engineers your tables and views (on
+SQL Server also stored procedures, functions and sequences) into plain C# data access code in your solution: entities,
+repositories, typed queries (filtering, sorting, paging, navigation properties) and a repository container. When the
+database changes, Update reads it again, and Sync shows you a diff of the generated files and writes only the ones
+that changed.
 
 ## Try it
 
@@ -44,8 +45,8 @@ play the real app and code that ran against a real database, with the SQL it sen
 
 ## A quick look
 
-**Pick what to generate.** Connect to your database and choose the tables, views, procedures, functions and
-sequences you want.
+**Pick what to generate.** Connect to your database and choose the tables and views you want (on SQL Server
+also the procedures, functions and sequences).
 
 ![The New model file wizard, Choose objects step: the sample database's tables, views and stored procedures, all ticked](docs/images/choose-objects.png)
 
@@ -97,16 +98,32 @@ SELECT [B].[Id],[B].[Name],[B].[LastName],[B].[CityId],[B].[Balance],[B].[Status
 
 ## Good to know
 
-- **SQL Server only.**
+- **SQL Server and SQLite.** You pick one on the Connect step of a new model file; a model file holds one
+  database type.
 - **Database first:** it reads your database; it does not create or migrate it.
 - The generated projects target **.NET 10 or .NET 11** (you choose on the Sync page). Sync adds the one package they
-  need, `Microsoft.Data.SqlClient`, to the Repository project it creates. A database with `geography` or `geometry`
-  columns also needs `Microsoft.SqlServer.Types` in the Entity project.
+  need to the Repository project it creates: `Microsoft.Data.SqlClient` for SQL Server, `Microsoft.Data.Sqlite` for
+  SQLite. A SQL Server database with `geography` or `geometry` columns also needs `Microsoft.SqlServer.Types` in the
+  Entity project.
 - Files you add to the generated projects are never touched: Sync rewrites and removes only files that start with
   the Sharp Factory marker.
 - Point the app at development or test databases: to discover a stored procedure's result columns it may run the
   procedure when SQL Server cannot describe it.
 - Documentation: https://www.thesharpfactory.com/Documentation
+
+## SQLite
+
+For SQLite you choose the database file in the app: there is no server, sign-in or database list. Both ordinary and
+STRICT tables are read, and the schema in the generated code is `Main`:
+`repo.AppDb.Main.Customer.ToList(query)`. SQLite has no stored procedures, functions or sequences, so only tables and
+views are generated. Register the connection string as for SQL Server; `Mode=ReadWrite` makes a missing file an error
+instead of creating an empty database:
+
+```csharp
+Database.RegisterModelConnectionString(RepoLookup.ModelId.AppDb, "Data Source=C:\\data\\shop.db;Mode=ReadWrite");
+```
+
+The command line `update` and `info` work on SQLite model files too.
 
 ## Questions, ideas and bugs
 
@@ -150,11 +167,13 @@ so a build can tell that the model is behind the database. `--version` prints on
 dotnet build SF.slnx
 dotnet test Tests/SF.Tests/SF.Tests.csproj
 dotnet test Tests/SF.App.Tests/SF.App.Tests.csproj
+dotnet test Tests/SF.Sqlite.Tests/SF.Sqlite.Tests.csproj
 dotnet run --project App/SF.App
 ```
 
 The database tests need SQL Server: `python .github/scripts/setup_test_databases.py` starts one in Docker with the
-test databases (see `TESTING.md`). CI does the same on Linux, so every push runs them.
+test databases (see `TESTING.md`). CI does the same on Linux, so every push runs them. The SQLite tests
+(`Tests/SF.Sqlite.Tests`) need no database server.
 
 Requires the .NET 10 SDK. `TESTING.md` describes the regression checks (generated code must stay
 byte-identical), `PLAN.md` the app's design, `BACKLOG.md` the open work, `RELEASE_NOTES.md` every change and
@@ -170,6 +189,7 @@ byte-identical), `PLAN.md` the app's design, `BACKLOG.md` the open work, `RELEAS
 | `Dependencies/SF.CodeGenerator`, `SF.CSharpGenerator` | The code generators |
 | `Dependencies/SF.CSharpWriter` | The C# writer (`CSharpFile`) the generators write through, one file at a time |
 | `Dependencies/SF.Db`, `SF.Utils`, `SF.Models` | The schema reader, the model and its `.edmj` file |
+| `Dependencies/SF.Sqlite` | The SQLite schema reader and model update, and `ModelReaders`, which picks the SQL Server or SQLite reader |
 | `Tools/` | Regression tools: `SF.GenCheck`, `SF.SchemaCheck` |
 | `Tests/` | Engine tests and headless UI tests |
 

@@ -21,18 +21,16 @@ public static partial class RepoGenerator
             var typeNamespace = modelContainer.CommonLayers.Repository.FullNamespace(commonSettings);
             var commonNamespace = modelContainer.CommonLayers.Query.FullNamespace(commonSettings);
 
-            var sqlClientNamespace = Common.CalculateSqlClientNamespace(modelContainer);
-
-            var usingNamespaces = new List<UsingNamespace>(5)
+            var usingNamespaces = new List<UsingNamespace>(9)
             {
               new UsingNamespace { Name = "System" },
               new UsingNamespace { Name = "System.Collections.Generic" },
-              new UsingNamespace { Name = "System.Threading.Tasks" },
-              new UsingNamespace { Name = sqlClientNamespace },
-              new UsingNamespace { Name = "System.Xml.Linq" },
-              new UsingNamespace { Name = "System.Threading.Tasks" },
-              new UsingNamespace { Name = commonNamespace }
+              new UsingNamespace { Name = "System.Threading.Tasks" }
             };
+            usingNamespaces.AddRange(Common.CreateDataClientUsings(modelContainer));
+            usingNamespaces.Add(new UsingNamespace { Name = "System.Xml.Linq" });
+            usingNamespaces.Add(new UsingNamespace { Name = "System.Threading.Tasks" });
+            usingNamespaces.Add(new UsingNamespace { Name = commonNamespace });
 
             var summary = "This class is the base class for all Repository classes.";
             var type = new ClassDeclaration
@@ -85,7 +83,10 @@ public static partial class RepoGenerator
 
             Materializers.GenerateAddEntityToList();
 
-            Materializers.GenerateMaterializeXmlProperty();
+            if(!Common.IsSqlite(modelContainer))
+            {
+                Materializers.GenerateMaterializeXmlProperty();
+            }
 
             CSharpFile.CloseRegion();
             CSharpFile.CloseClass();

@@ -44,7 +44,7 @@ jobs:
               -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
               -o out/app-$rid
             dotnet publish App/SF.Cli/SF.Cli.csproj -c Release -r $rid --self-contained \
-              -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
               -o out/cli-$rid
             python3 .github/scripts/collect_licenses.py out/cli-$rid/licenses App/SF.Cli/obj/project.assets.json
             rm -f out/app-$rid/*.pdb out/cli-$rid/*.pdb

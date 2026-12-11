@@ -69,22 +69,48 @@ public sealed partial class SqliteModelParityTests
         if(!AreSameLists(expectedNavs, actualNavs))
             differences.Add(owner + " NPs: [" + string.Join("; ", expectedNavs) + "] -> [" + string.Join("; ", actualNavs) + "]");
 
-        var expectedProps = new List<string>();
-        foreach(var p in expectedEntity.Ps)
-            expectedProps.Add(p.SN);
-
-        var actualProps = new List<string>();
+        //the properties are matched by store name: a column only one side has is one line ("column present -> absent"),
+        //and the columns both sides have must be in the same order
+        var actualByName = new Dictionary<string, Property>(StringComparer.Ordinal);
         foreach(var p in actualEntity.Ps)
-            actualProps.Add(p.SN);
+            actualByName.Add(p.SN, p);
 
-        if(!AreSameLists(expectedProps, actualProps))
+        var expectedByName = new HashSet<string>(StringComparer.Ordinal);
+        var expectedMatched = new List<Property>();
+        foreach(var p in expectedEntity.Ps)
         {
-            differences.Add(owner + " properties: [" + string.Join(", ", expectedProps) + "] -> [" + string.Join(", ", actualProps) + "]");
+            expectedByName.Add(p.SN);
+            if(actualByName.ContainsKey(p.SN))
+                expectedMatched.Add(p);
+            else
+                AddIfDifferent(differences, owner + "." + p.SN, "column", "present", "absent");
+        }
+
+        var actualMatched = new List<Property>();
+        foreach(var p in actualEntity.Ps)
+        {
+            if(expectedByName.Contains(p.SN))
+                actualMatched.Add(p);
+            else
+                AddIfDifferent(differences, owner + "." + p.SN, "column", "absent", "present");
+        }
+
+        var expectedOrder = new List<string>();
+        foreach(var p in expectedMatched)
+            expectedOrder.Add(p.SN);
+
+        var actualOrder = new List<string>();
+        foreach(var p in actualMatched)
+            actualOrder.Add(p.SN);
+
+        if(!AreSameLists(expectedOrder, actualOrder))
+        {
+            differences.Add(owner + " properties: [" + string.Join(", ", expectedOrder) + "] -> [" + string.Join(", ", actualOrder) + "]");
             return;
         }
 
-        for(var i = 0; i < expectedEntity.Ps.Count; i++)
-            CompareProperty(owner, expectedEntity.Ps[i], actualEntity.Ps[i], differences);
+        for(var i = 0; i < expectedMatched.Count; i++)
+            CompareProperty(owner, expectedMatched[i], actualMatched[i], differences);
     }
 
     private static void CompareProperty(string entityOwner, Property expected, Property actual, List<string> differences)

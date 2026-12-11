@@ -10,7 +10,7 @@
         <Image Source="/Assets/Logo128.png" Width="72" Height="72" />
         <StackPanel VerticalAlignment="Center">
           <TextBlock Classes="pageTitle" Text="The Sharp Factory" />
-          <TextBlock Classes="pageSubtitle" Text="C# data access generated from your SQL Server schema. Free and open source." />
+          <TextBlock Classes="pageSubtitle" Text="C# data access generated from your SQL Server or SQLite schema. Free and open source." />
         </StackPanel>
       </StackPanel>
 
@@ -20,7 +20,7 @@
             <StackPanel Spacing="8">
               <PathIcon Data="{StaticResource IconNew}" Width="28" Height="28" HorizontalAlignment="Left" Foreground="{DynamicResource SystemAccentColor}" />
               <TextBlock Classes="sectionTitle" Text="New model file" />
-              <TextBlock Classes="subtle" TextWrapping="Wrap" Text="Choose the common settings, connect to a database and pick its tables, views, procedures, functions and sequences." />
+              <TextBlock Classes="subtle" TextWrapping="Wrap" Text="Choose the common settings, connect to SQL Server or a SQLite file, and pick the objects to generate." />
             </StackPanel>
           </Border>
         </Button>
@@ -36,7 +36,7 @@
       </WrapPanel>
 
       <!-- first run: the three steps from a database to code -->
-      <Border Name="GettingStarted" Classes="card" MaxWidth="616" HorizontalAlignment="Left" IsVisible="{Binding ShowGettingStarted}">
+      <Border Name="GettingStarted" Classes="card" Width="616" HorizontalAlignment="Left" IsVisible="{Binding ShowGettingStarted}">
         <StackPanel Spacing="16">
           <StackPanel Spacing="2">
             <TextBlock Classes="sectionTitle" Text="Getting started" />
@@ -46,7 +46,7 @@
               <Border Grid.Row="0" Classes="step number" VerticalAlignment="Top"><TextBlock Text="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5" /></Border>
               <StackPanel Grid.Row="0" Grid.Column="2" Spacing="2">
                 <TextBlock FontWeight="SemiBold" Text="Create a model file" />
-                <TextBlock Classes="subtle" TextWrapping="Wrap" Text="New model file: choose the root namespace, connect to SQL Server and pick the tables, views, procedures, functions and sequences." />
+                <TextBlock Classes="subtle" TextWrapping="Wrap" Text="New model file: choose the root namespace, connect to SQL Server or a SQLite file, and pick the objects to generate." />
               </StackPanel>
               <Border Grid.Row="2" Classes="step number" VerticalAlignment="Top"><TextBlock Text="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5" /></Border>
               <StackPanel Grid.Row="2" Grid.Column="2" Spacing="2">

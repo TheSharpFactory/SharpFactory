@@ -79,16 +79,16 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
 
             var tables = categories.GetByName(DbCategoryNames.Entities).Schemas;
             Assert.Single(tables);
-            var main = tables.GetByName("main");
+            var main = tables.GetByName("Main");
             Assert.Equal(DbObjectType.Table, main.CategoryType);
             Assert.Equal(new[] { "Region", "Store", "Unselected" }, GetNames(main.Objects));
-            Assert.Equal("main", main.Objects[0].SchemaName);
+            Assert.Equal("Main", main.Objects[0].SchemaName);
             Assert.Equal(DbObjectType.Table, main.Objects[0].Type);
 
             var views = categories.GetByName(DbCategoryNames.Views).Schemas;
             Assert.Single(views);
-            Assert.Equal(new[] { "StoreView" }, GetNames(views.GetByName("main").Objects));
-            Assert.Equal(DbObjectType.View, views.GetByName("main").Objects[0].Type);
+            Assert.Equal(new[] { "StoreView" }, GetNames(views.GetByName("Main").Objects));
+            Assert.Equal(DbObjectType.View, views.GetByName("Main").Objects[0].Type);
         }
     }
 
@@ -100,7 +100,7 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             var path = SqliteTestDatabase.Create(folder, "seq.db", _script);
             var categories = SqliteModelBuilder.ReadDatabaseObjects(path);
 
-            foreach(var o in categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("main").Objects)
+            foreach(var o in categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("Main").Objects)
                 Assert.NotEqual("sqlite_sequence", o.Name);
         }
     }
@@ -116,13 +116,13 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             //tables first, then views, as the SQL Server reader lists them
             var expected = new[]
             {
-                "Tables: main.bad-name (the name has characters that are not supported)",
-                "Tables: main.Loose (column 'Anything' has the type ANY, which is not supported)",
-                "Views: main.bad view! (the name has characters that are not supported)",
+                "Tables: Main.bad-name (the name has characters that are not supported)",
+                "Tables: Main.Loose (column 'Anything' has the type ANY, which is not supported)",
+                "Views: Main.bad view! (the name has characters that are not supported)",
             };
             Assert.Equal(expected, categories.NotSupported);
 
-            var main = categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("main");
+            var main = categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("Main");
             Assert.False(main.Objects.Contains("bad-name"));
             Assert.False(main.Objects.Contains("Loose"));
         }
@@ -139,12 +139,12 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             var categories = SqliteModelBuilder.ReadDatabaseObjects(path);
 
             Assert.Single(categories.NotSupported);
-            Assert.StartsWith("Views: main.Broken (its columns cannot be read: ", categories.NotSupported[0], StringComparison.Ordinal);
+            Assert.StartsWith("Views: Main.Broken (its columns cannot be read: ", categories.NotSupported[0], StringComparison.Ordinal);
             Assert.Empty(categories.GetByName(DbCategoryNames.Views).Schemas);
 
             SelectAll(categories);
             var model = SqliteModelBuilder.Populate("M", SqliteModelBuilder.CreateConnectionInfo(path), Defaults.ModelLayers(), categories, NullProgressLog.Instance, new List<string>());
-            Assert.True(model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("main").Entities.Contains("Other"));
+            Assert.True(model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities.Contains("Other"));
         }
     }
 
@@ -186,7 +186,7 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             var notSupported = new List<string>();
             var model = CreateModel(path, notSupported, new CollectingLog());
 
-            var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("main").Entities;
+            var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities;
             Assert.NotNull(entities.GetByName("Region"));
             Assert.NotNull(entities.GetByName("Store"));
 
@@ -200,7 +200,7 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             Assert.Equal(NavPropertyEnd.Parent, store.NPs[0].End);
             Assert.Single(model.FKeys);
 
-            var views = model.Categories.GetByName(CategoryNames.Views).Schemas.GetByName("main").Views;
+            var views = model.Categories.GetByName(CategoryNames.Views).Schemas.GetByName("Main").Views;
             Assert.NotNull(views.GetByName("StoreView"));
         }
     }
@@ -213,12 +213,12 @@ CREATE VIEW ""bad view!"" AS SELECT Id FROM Region;
             var path = SqliteTestDatabase.Create(folder, "selected.db", _script);
             var categories = SqliteModelBuilder.ReadDatabaseObjects(path);
             SelectAll(categories);
-            categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("main").Objects.GetByName("Unselected").IsSelected = false;
+            categories.GetByName(DbCategoryNames.Entities).Schemas.GetByName("Main").Objects.GetByName("Unselected").IsSelected = false;
             var conInfo = SqliteModelBuilder.CreateConnectionInfo(path);
 
             var model = SqliteModelBuilder.Populate("M", conInfo, Defaults.ModelLayers(), categories, NullProgressLog.Instance, new List<string>());
 
-            var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("main").Entities;
+            var entities = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Main").Entities;
             Assert.False(entities.Contains("Unselected"));
             Assert.NotNull(entities.GetByName("Region"));
         }

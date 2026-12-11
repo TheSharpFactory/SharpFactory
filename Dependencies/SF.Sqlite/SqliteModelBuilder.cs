@@ -17,7 +17,8 @@ public static class SqliteModelBuilder
 {
     /// <summary>
     /// The connection information of a SQLite database file: Server is the file path and Database the file name
-    /// without its extension, cleaned to letters, digits, '_' and space (the model file checks need both).
+    /// without its extension, cleaned to letters, digits, '_' and space (the model file checks need both), and Kind is
+    /// Sqlite.
     /// </summary>
     public static ConnectionInfo CreateConnectionInfo(string databasePath)
     {
@@ -34,7 +35,7 @@ public static class SqliteModelBuilder
         if(!NameRules.IsSupportedObjectName(database))
             database = "Sqlite";
 
-        return new ConnectionInfo { Server = fullPath, Database = database };
+        return new ConnectionInfo { Server = fullPath, Database = database, Kind = DatabaseKind.Sqlite };
     }
 
     /// <summary>

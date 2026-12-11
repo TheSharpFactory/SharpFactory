@@ -19,12 +19,30 @@ public static class ModelUpdater
 
     public static ModelUpdateResult Update(ModelContainer modelContainer, Model model, IProgressLog log)
     {
+        return Update(modelContainer, model, log, null);
+    }
+
+    /// <summary>
+    /// The update through <paramref name="source"/>; null reads the SQL Server database through <see cref="ModelBuilder"/>.
+    /// </summary>
+    public static ModelUpdateResult Update(ModelContainer modelContainer, Model model, IProgressLog log, IModelSource source)
+    {
         var before = ObjectNames(model);
         var beforeJson = ModelUtils.ToJson(model);
 
-        var dbCategories = ModelBuilder.ReadDatabaseObjectsForUpdate(model);
         var notSupported = new List<string>();
-        var updated = ModelBuilder.Update(model, dbCategories, log, notSupported);
+        var updated = (Model)null;
+        if(source == null)
+        {
+            var dbCategories = ModelBuilder.ReadDatabaseObjectsForUpdate(model);
+            updated = ModelBuilder.Update(model, dbCategories, log, notSupported);
+        }
+        else
+        {
+            var dbCategories = source.ReadForUpdate(model);
+            updated = source.Update(model, dbCategories, log, notSupported);
+        }
+
         ModelBuilder.ReplaceModel(modelContainer, model, updated);
 
         var after = new HashSet<string>(ObjectNames(updated), StringComparer.OrdinalIgnoreCase);

@@ -4,6 +4,7 @@ using SF.Engine;
 using SF.Engine.Settings;
 using SF.Engine.Sync;
 using SF.Models;
+using SF.Sqlite;
 using SF.Utils;
 using System;
 using System.Collections.Generic;
@@ -217,16 +218,16 @@ internal static class Program
         foreach(var model in models)
         {
             var errorsBefore = log.ErrorCount;
-            Console.WriteLine($"Updating {model.Name} from {model.ConInfo.Server} / {model.ConInfo.Database}");
+            Console.WriteLine($"Updating {model.Name} from {DescribeSource(model.ConInfo)}");
             var result = (ModelUpdateResult)null;
             try
             {
-                result = ModelUpdater.Update(modelContainer, model, log);
+                result = ModelUpdater.Update(modelContainer, model, log, ModelReaders.Instance);
             }
             catch(Exception ex)
             {
                 LogManager.WriteErrorLog(ex, "Unable to update the model", model.Name);
-                Console.Error.WriteLine($"ERROR: unable to read {model.Name} from {model.ConInfo.Server} / {model.ConInfo.Database}: {ex.Message}");
+                Console.Error.WriteLine($"ERROR: unable to read {model.Name} from {DescribeSource(model.ConInfo)}: {ex.Message}");
                 return 1;
             }
 
@@ -292,14 +293,33 @@ internal static class Program
         foreach(var model in modelContainer.Models)
         {
             var conInfo = model.ConInfo;
-            var signIn = conInfo?.DisableIntegratedSecurity == true ? $"SQL login {conInfo.User}" : "Windows authentication";
             Console.WriteLine();
             Console.WriteLine($"   {model.Name}");
-            Console.WriteLine($"      {conInfo?.Server} / {conInfo?.Database} ({signIn})");
+            if(conInfo?.Kind == DatabaseKind.Sqlite)
+            {
+                Console.WriteLine($"      {DescribeSource(conInfo)}");
+            }
+            else
+            {
+                var signIn = conInfo?.DisableIntegratedSecurity == true ? $"SQL login {conInfo.User}" : "Windows authentication";
+                Console.WriteLine($"      {conInfo?.Server} / {conInfo?.Database} ({signIn})");
+            }
+
             Console.WriteLine($"      {Describe(model)}");
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Where a model reads from: "SQLite file D:\x.db", or "server / database" for SQL Server.
+    /// </summary>
+    private static string DescribeSource(ConnectionInfo conInfo)
+    {
+        if(conInfo?.Kind == DatabaseKind.Sqlite)
+            return $"SQLite file {conInfo.Server}";
+
+        return $"{conInfo?.Server} / {conInfo?.Database}";
     }
 
     /// <summary>

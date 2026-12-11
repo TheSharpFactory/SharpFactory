@@ -33,7 +33,7 @@
     <Border Grid.Row="1" Classes="card" IsVisible="{Binding !HasModels}" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="520">
       <StackPanel Spacing="10">
         <TextBlock Classes="sectionTitle" Text="No models yet" />
-        <TextBlock Classes="subtle" TextWrapping="Wrap" Text="Add a model to read a database's tables, views, procedures, functions and sequences." />
+        <TextBlock Classes="subtle" TextWrapping="Wrap" Text="Add a model to read a database's tables and views, plus procedures, functions and sequences on SQL Server." />
       </StackPanel>
     </Border>
 

@@ -14,6 +14,8 @@
     <Compile Remove="DatabaseSequence.cs" />
     <Compile Remove="DatabaseStoredProc.cs" />
     <Compile Remove="DatabaseUpdate.cs" />
+    <!-- the SQL engine of SQLite model files: the same templates for Microsoft.Data.Sqlite -->
+    <Compile Remove="Sqlite\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,6 +27,15 @@
     <EmbeddedResource Include="DatabaseSequence.cs" LogicalName="SF.CodeGeneration.DatabaseSequence.cs" />
     <EmbeddedResource Include="DatabaseStoredProc.cs" LogicalName="SF.CodeGeneration.DatabaseStoredProc.cs" />
     <EmbeddedResource Include="DatabaseUpdate.cs" LogicalName="SF.CodeGeneration.DatabaseUpdate.cs" />
+    <EmbeddedResource Include="Sqlite\Database.cs" LogicalName="SF.CodeGeneration.Sqlite.Database.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseDelete.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseDelete.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseFunction.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseFunction.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseInsert.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseInsert.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseSelect.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseSelect.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseSelectWhere.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseSelectWhere.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseSequence.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseSequence.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseStoredProc.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseStoredProc.cs" />
+    <EmbeddedResource Include="Sqlite\DatabaseUpdate.cs" LogicalName="SF.CodeGeneration.Sqlite.DatabaseUpdate.cs" />
   </ItemGroup>
 
   <ItemGroup>

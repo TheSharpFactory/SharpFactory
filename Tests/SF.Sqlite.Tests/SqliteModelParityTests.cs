@@ -20,9 +20,9 @@ public sealed partial class SqliteModelParityTests
 {
     private const string _modelName = "TestDb";
 
-    //the schema name, SQLite's main or SQL Server's Coverage, also inside names such as TestDb_main_Store; both sides read the
-    //same, so the generator's own word "main" in a comment stays equal too
-    private static readonly Regex _schemaNameRegex = new Regex(@"(?<![A-Za-z0-9])(?:main|Coverage)(?![A-Za-z0-9])", RegexOptions.CultureInvariant);
+    //the schema name, SQLite's Main or SQL Server's Coverage, also inside names such as TestDb_Main_Store; both sides read the
+    //same, so a word "Main" of the generator's own stays equal too
+    private static readonly Regex _schemaNameRegex = new Regex(@"(?<![A-Za-z0-9])(?:Main|Coverage)(?![A-Za-z0-9])", RegexOptions.CultureInvariant);
 
     //the generated files that differ between the two models, each because of an allowed difference: the identity Id
     //columns as long (also in the files of the entities that point to them: PersonDetail, Shipment, Store), the view
@@ -30,6 +30,7 @@ public sealed partial class SqliteModelParityTests
     //Every other generated file must be the same
     private static readonly List<string> _filesExpectedToDiffer = new List<string>
     {
+        "SFTest.Entity.Utils/Utils/TestDb/Coverage/AllTypeUtils.cs",
         "SFTest.Entity/TestDb/Coverage/AllType.cs",
         "SFTest.Entity/TestDb/Coverage/Employee.cs",
         "SFTest.Entity/TestDb/Coverage/EmployeeDirectory.cs",
@@ -95,8 +96,14 @@ public sealed partial class SqliteModelParityTests
         new[] { "AllTypes.RealCol", "TId", "19", "10" },
         new[] { "AllTypes.TextCol", "TId", "26", "18" },
         new[] { "AllTypes.TextCol", "S", "2147483647", "-1" },
-        //sql_variant has no size
-        new[] { "AllTypes.SqlVariantCol", "S", "0", "<null>" },
+        //the SQL Server-only columns: a SQLite database has none, so the SQLite fixture leaves them out (user, 2026-12-10)
+        new[] { "AllTypes.HierarchyIdCol", "column", "present", "absent" },
+        new[] { "AllTypes.SqlVariantCol", "column", "present", "absent" },
+        new[] { "AllTypes.SysNameCol", "column", "present", "absent" },
+        new[] { "AllTypes.XmlCol", "column", "present", "absent" },
+        new[] { "AllTypes.GeographyCol", "column", "present", "absent" },
+        new[] { "AllTypes.GeometryCol", "column", "present", "absent" },
+        new[] { "AllTypes.RowVersionCol", "column", "present", "absent" },
         //the defaults written as SQLite literals (no N prefix), as CURRENT_TIMESTAMP (SQLite stores it as getdate()), and the dropped NEWID()
         new[] { "AllTypes.NVarCharCol", "Def", "(N'default text')", "('default text')" },
         new[] { "AuditLog.LoggedAt", "Def", "(sysutcdatetime())", "(getdate())" },
@@ -116,7 +123,7 @@ public sealed partial class SqliteModelParityTests
     //the differences between the model of Coverage.sqlite.sql and the model of Coverage.strict.sql: owner, field, ordinary value, STRICT value
     private static readonly string[][] _allowedStrictDifferences = new string[][]
     {
-        //the five STRICT types: every column type is INT (bigint, type 1), REAL (float, type 10), TEXT (nvarchar, type 18) or BLOB (varbinary, type 31), the lengths are dropped (size -1), and RowVersionCol is a plain BLOB
+        //the five STRICT types: every column type is INT (bigint, type 1), REAL (float, type 10), TEXT (nvarchar, type 18) or BLOB (varbinary, type 31), the lengths are dropped (size -1)
         new[] { "AllTypes.BinaryCol", "TId", "2", "31" },
         new[] { "AllTypes.BinaryCol", "S", "16", "-1" },
         new[] { "AllTypes.BitCol", "TId", "3", "1" },
@@ -131,8 +138,6 @@ public sealed partial class SqliteModelParityTests
         new[] { "AllTypes.DateTimeOffsetCol", "TId", "8", "18" },
         new[] { "AllTypes.DateTimeOffsetCol", "S", "<null>", "-1" },
         new[] { "AllTypes.DecimalCol", "TId", "9", "10" },
-        new[] { "AllTypes.HierarchyIdCol", "TId", "11", "31" },
-        new[] { "AllTypes.HierarchyIdCol", "S", "892", "-1" },
         new[] { "AllTypes.ImageCol", "TId", "12", "31" },
         new[] { "AllTypes.ImageCol", "S", "2147483647", "-1" },
         new[] { "AllTypes.IntNull", "TId", "13", "1" },
@@ -147,9 +152,6 @@ public sealed partial class SqliteModelParityTests
         new[] { "AllTypes.SmallDateTimeCol", "S", "<null>", "-1" },
         new[] { "AllTypes.SmallIntCol", "TId", "22", "1" },
         new[] { "AllTypes.SmallMoneyCol", "TId", "23", "10" },
-        new[] { "AllTypes.SqlVariantCol", "TId", "24", "31" },
-        new[] { "AllTypes.SqlVariantCol", "S", "<null>", "-1" },
-        new[] { "AllTypes.SysNameCol", "S", "128", "-1" },
         new[] { "AllTypes.TimeCol", "TId", "27", "18" },
         new[] { "AllTypes.TimeCol", "S", "<null>", "-1" },
         new[] { "AllTypes.TinyIntCol", "TId", "29", "1" },
@@ -159,12 +161,6 @@ public sealed partial class SqliteModelParityTests
         new[] { "AllTypes.VarCharCol", "TId", "32", "18" },
         new[] { "AllTypes.VarCharCol", "S", "50", "-1" },
         new[] { "AllTypes.VarCharMaxCol", "TId", "32", "18" },
-        new[] { "AllTypes.XmlCol", "TId", "35", "18" },
-        new[] { "AllTypes.GeographyCol", "TId", "33", "31" },
-        new[] { "AllTypes.GeometryCol", "TId", "34", "31" },
-        new[] { "AllTypes.RowVersionCol", "TId", "28", "31" },
-        new[] { "AllTypes.RowVersionCol", "S", "<null>", "-1" },
-        new[] { "AllTypes.RowVersionCol", "IsComp", "Yes", "No" },
         new[] { "AllTypes.ComputedCol", "TId", "9", "10" },
         new[] { "AllTypes.PersistedComputedCol", "S", "20", "-1" },
         new[] { "AuditLog.LoggedAt", "TId", "7", "18" },
@@ -266,6 +262,10 @@ public sealed partial class SqliteModelParityTests
             var sqliteContainer = ModelUtils.Load(GetCoverageFile());
             sqliteContainer.Models.Clear();
             sqlite.Name = _modelName;
+
+            //generated as a SQL Server model, so this compares what the model gives the generator, not the SQL engine
+            //(SqliteRuntimeTests runs the SQLite one)
+            sqlite.ConInfo.Kind = DatabaseKind.SqlServer;
             sqliteContainer.Models.Add(sqlite);
 
             var sqlServerOutput = folder.Combine("sqlserver-output");
@@ -281,7 +281,7 @@ public sealed partial class SqliteModelParityTests
             Assert.NotEmpty(sqliteResult.Files);
 
             var sqlServerFiles = GetRelativeFiles(sqlServerOutput, null, null);
-            var sqliteFiles = GetRelativeFiles(sqliteOutput, "main", "Coverage");
+            var sqliteFiles = GetRelativeFiles(sqliteOutput, "Main", "Coverage");
             Assert.NotEmpty(sqlServerFiles);
             Assert.Equal(sqlServerFiles, sqliteFiles);
             Assert.Equal(sqlServerResult.Files.Count, sqliteResult.Files.Count);
@@ -318,7 +318,7 @@ public sealed partial class SqliteModelParityTests
             var parts = Path.GetRelativePath(sqliteOutput, file).Split(Path.DirectorySeparatorChar);
             for(var i = 0; i < parts.Length; i++)
             {
-                if(string.Equals(parts[i], "main", StringComparison.Ordinal))
+                if(string.Equals(parts[i], "Main", StringComparison.Ordinal))
                     parts[i] = "Coverage";
             }
 

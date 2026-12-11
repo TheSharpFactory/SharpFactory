@@ -22,7 +22,7 @@ internal sealed class SolutionProjectHost : IProjectHost
     private readonly bool _preview;
     private readonly string _dependenciesFolder;
     private readonly string _projectTemplate;
-    //the common Repository project (the SQL engine) is created with the Microsoft.Data.SqlClient package
+    //the common Repository project (the SQL engine) is created with the data client package (Microsoft.Data.SqlClient, or Microsoft.Data.Sqlite for a SQLite model file)
     private readonly string _sqlClientProjectTemplate;
     private readonly string _commonRepositoryProject;
     //the model file's .NET version as a project file writes it: "net11.0"
@@ -51,8 +51,9 @@ internal sealed class SolutionProjectHost : IProjectHost
         _log = log;
         _dependenciesFolder = string.IsNullOrWhiteSpace(modelContainer.CommonSettings.DependenciesFolder) ? null : modelContainer.CommonSettings.DependenciesFolder.Trim();
         var targetFramework = modelContainer.CommonSettings.TargetFramework ?? TargetFrameworks.NET10;
+        var kind = SF.CodeGeneration.Common.IsSqlite(modelContainer) ? DatabaseKind.Sqlite : DatabaseKind.SqlServer;
         _projectTemplate = ProjectFileTemplate.Compose(targetFramework, false);
-        _sqlClientProjectTemplate = ProjectFileTemplate.Compose(targetFramework, true);
+        _sqlClientProjectTemplate = ProjectFileTemplate.Compose(targetFramework, true, kind);
         _targetMoniker = ProjectFileTemplate.GetMoniker(targetFramework);
         _commonRepositoryProject = modelContainer.CommonLayers.Repository.FullProjectName(modelContainer.CommonSettings);
     }

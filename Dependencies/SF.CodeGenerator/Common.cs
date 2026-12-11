@@ -1,6 +1,7 @@
 ﻿#region Usings
 using SF.Models;
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 #endregion
 
@@ -168,6 +169,44 @@ public static partial class Common
     {
         //every supported target framework (.NET 10 and later) uses Microsoft.Data.SqlClient
         return "Microsoft.Data.SqlClient";
+    }
+
+    /// <summary>
+    /// True when the model file is a SQLite one: it has models and every one of them reads a SQLite database (a file
+    /// has one database type only).
+    /// </summary>
+    public static bool IsSqlite(ModelContainer modelContainer)
+    {
+        if(modelContainer?.Models == null || modelContainer.Models.Count < 1)
+            return false;
+
+        foreach(var model in modelContainer.Models)
+        {
+            if(model?.ConInfo == null || model.ConInfo.Kind != DatabaseKind.Sqlite)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The usings of the data client for a file of the Repository project. SQL Server: the SqlClient namespace, the same
+    /// single using as before. SQLite: Microsoft.Data.Sqlite and aliases that give its classes the SqlClient names the
+    /// generated code uses, so the repositories stay the same.
+    /// </summary>
+    public static List<UsingNamespace> CreateDataClientUsings(ModelContainer modelContainer)
+    {
+        if(!IsSqlite(modelContainer))
+            return new List<UsingNamespace>(1) { new UsingNamespace { Name = CalculateSqlClientNamespace(modelContainer) } };
+
+        return new List<UsingNamespace>(5)
+        {
+            new UsingNamespace { Name = "Microsoft.Data.Sqlite" },
+            new UsingNamespace { Name = "Microsoft.Data.Sqlite.SqliteConnection", Alias = "SqlConnection", AliasRequired = true },
+            new UsingNamespace { Name = "Microsoft.Data.Sqlite.SqliteCommand", Alias = "SqlCommand", AliasRequired = true },
+            new UsingNamespace { Name = "Microsoft.Data.Sqlite.SqliteDataReader", Alias = "SqlDataReader", AliasRequired = true },
+            new UsingNamespace { Name = "Microsoft.Data.Sqlite.SqliteParameter", Alias = "SqlParameter", AliasRequired = true }
+        };
     }
     public static string GenerateModelRepositoryContainerFullName(ModelContainer modelContainer, Model model)
     {

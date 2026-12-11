@@ -5,6 +5,7 @@ using SF.App.Services;
 using SF.Common.Logging;
 using SF.Engine;
 using SF.Models;
+using SF.Sqlite;
 using SF.Utils;
 using System;
 using System.Collections.Generic;
@@ -415,10 +416,22 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
     [ObservableProperty]
     private string _passwordError;
 
+    [ObservableProperty]
+    private bool _isSqlite;
+
+    [ObservableProperty]
+    private string _sqliteFile = "";
+
+    [ObservableProperty]
+    private string _sqliteFileError;
+
     /// <param name="container">The open model container; null to start a new model file.</param>
     public AddModelWizardViewModel(MainWindowViewModel shell, ModelContainer container) : base(shell)
     {
         _container = container;
+        if(!IsNewContainer && _container.Models.Count > 0)
+            IsSqlite = _container.Models[0].ConInfo.Kind == DatabaseKind.Sqlite;
+
         if(IsNewContainer)
             AddStep(WizardStep.Settings, "Common settings");
 
@@ -434,6 +447,44 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
         get
         {
             return _container == null;
+        }
+    }
+
+    /// <summary>
+    /// The database type is chosen only for a model file that has no models yet.
+    /// </summary>
+    public bool ShowKindChoice
+    {
+        get
+        {
+            return IsNewContainer || _container.Models.Count == 0;
+        }
+    }
+
+    public bool IsSqlServer
+    {
+        get
+        {
+            return !IsSqlite;
+        }
+    }
+
+    /// <summary>
+    /// The type choice's selected index: 0 SQL Server, 1 SQLite.
+    /// </summary>
+    public int DatabaseKindIndex
+    {
+        get
+        {
+            return IsSqlite ? 1 : 0;
+        }
+        set
+        {
+            //a Ctrl+click on the selected type clears the list's selection: the type stays (the view selects it again)
+            if(value < 0)
+                return;
+
+            IsSqlite = value == 1;
         }
     }
 
@@ -480,6 +531,24 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
     [ObservableProperty]
     private string _connectedText;
 
+    partial void OnIsSqliteChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsSqlServer));
+        OnPropertyChanged(nameof(DatabaseKindIndex));
+        ServerError = null;
+        DatabaseError = null;
+        UserError = null;
+        PasswordError = null;
+        SqliteFileError = null;
+        Error = null;
+        ConnectedText = null;
+    }
+
+    partial void OnSqliteFileChanged(string value)
+    {
+        SqliteFileError = null;
+    }
+
     partial void OnIndentSizeChanged(string value)
     {
         IndentSizeError = null;
@@ -523,6 +592,7 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
         DatabaseError = null;
         UserError = null;
         PasswordError = null;
+        SqliteFileError = null;
 
         var general = new List<string>();
         foreach(var problem in problems)
@@ -548,9 +618,32 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
             case ModelValidation.ServerRequired:
                 ServerError = problem;
                 return true;
+            case ModelValidation.SqliteFileRequired:
+            case ModelValidation.SqliteFileNotFound:
+                SqliteFileError = problem;
+                return true;
             case ModelValidation.DatabaseRequired:
             case ModelValidation.DatabaseIsMaster:
-                DatabaseError = problem;
+                if(IsSqlite)
+                {
+                    //the database name comes from the file name: the file is what the user fixes
+                    if(SqliteFileError == null)
+                        SqliteFileError = problem;
+                }
+                else
+                {
+                    DatabaseError = problem;
+                }
+
+                return true;
+            case ModelValidation.DatabaseNameNotSupported:
+                //SQL Server shows it in the footer, as before
+                if(!IsSqlite)
+                    return false;
+
+                if(SqliteFileError == null)
+                    SqliteFileError = problem;
+
                 return true;
             case ModelValidation.UserRequired:
                 UserError = problem;
@@ -565,6 +658,15 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
 
     public ConnectionInfo GetConnectionInfo()
     {
+        if(IsSqlite)
+        {
+            var path = TrimSqlitePath(SqliteFile);
+            if(string.IsNullOrWhiteSpace(path))
+                return new ConnectionInfo { Kind = DatabaseKind.Sqlite };
+
+            return SqliteModelBuilder.CreateConnectionInfo(path);
+        }
+
         return new ConnectionInfo
         {
             Server = ModelValidation.Trim(Server),
@@ -576,14 +678,37 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
         };
     }
 
+    /// <summary>
+    /// The SQLite path as typed or pasted: trimmed, without the quotes Explorer's "Copy as path" puts around it.
+    /// </summary>
+    private static string TrimSqlitePath(string value)
+    {
+        var path = ModelValidation.Trim(value);
+        if(path != null && path.Length >= 2 && path[0] == '"' && path[path.Length - 1] == '"')
+            path = path.Substring(1, path.Length - 2).Trim();
+
+        return path;
+    }
+
     private static string EmptyToNull(string value)
     {
         return string.IsNullOrEmpty(value) ? null : value;
     }
 
     [RelayCommand]
+    private async Task BrowseSqliteFileAsync()
+    {
+        var path = await Shell.FileDialogs.OpenSqliteFileAsync();
+        if(path != null)
+            SqliteFile = path;
+    }
+
+    [RelayCommand]
     private async Task LoadDatabasesAsync()
     {
+        if(IsSqlite)
+            return;
+
         Error = null;
         var conInfo = GetConnectionInfo();
         conInfo.Database = null;
@@ -662,6 +787,7 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
     {
         ModelName = ModelValidation.Trim(ModelName);
         Server = ModelValidation.Trim(Server);
+        SqliteFile = TrimSqlitePath(SqliteFile);
 
         var conInfo = GetConnectionInfo();
         var errors = ModelValidation.ValidateDbInfo(_container, ModelName, conInfo, true);
@@ -735,6 +861,30 @@ internal sealed class UpdateModelWizardViewModel : ModelWizardViewModel
         get
         {
             return "Update model";
+        }
+    }
+
+    public bool IsSqlite
+    {
+        get
+        {
+            return Model.ConInfo.Kind == DatabaseKind.Sqlite;
+        }
+    }
+
+    public bool IsSqlServer
+    {
+        get
+        {
+            return !IsSqlite;
+        }
+    }
+
+    public string SqliteFileText
+    {
+        get
+        {
+            return Model.ConInfo.Server;
         }
     }
 
@@ -851,13 +1001,13 @@ internal sealed class ReadObjectsJob
     {
         try
         {
-            if(!DbModelUtils.ValidateConnectionInfo(_conInfo, out var reason))
+            if(!ModelReaders.ValidateConnection(_conInfo, out var reason))
             {
                 Error = $"Database not found or failed to connect!{Environment.NewLine}{reason}";
                 return;
             }
 
-            Result = _currentModel == null ? ModelBuilder.ReadDatabaseObjects(_conInfo) : ModelBuilder.ReadDatabaseObjectsForUpdate(_currentModel);
+            Result = _currentModel == null ? ModelReaders.Read(_conInfo) : ModelReaders.Instance.ReadForUpdate(_currentModel);
         }
         catch(Exception ex)
         {
@@ -886,8 +1036,8 @@ internal sealed class BuildJob
         try
         {
             Result = CurrentModel == null
-                ? ModelBuilder.Populate(ModelName, ConInfo, Layers, Categories, Log)
-                : ModelBuilder.Update(CurrentModel, Categories, Log);
+                ? ModelReaders.Populate(ModelName, ConInfo, Layers, Categories, Log)
+                : ModelReaders.Instance.Update(CurrentModel, Categories, Log, null);
         }
         catch(Exception ex)
         {

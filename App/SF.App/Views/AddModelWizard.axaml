@@ -54,7 +54,32 @@
           </StackPanel>
 
           <!-- 2. connection -->
-          <Grid ColumnDefinitions="*,28,*" IsVisible="{Binding IsConnectionStep}">
+          <StackPanel Spacing="16" MinHeight="250" IsVisible="{Binding IsConnectionStep}">
+          <StackPanel IsVisible="{Binding ShowKindChoice}">
+            <TextBlock Classes="label" Text="Database type" />
+            <ListBox Name="KindChoice" Classes="segmented" SelectionMode="Single" HorizontalAlignment="Left" SelectionChanged="OnKindChoiceSelectionChanged" SelectedIndex="{Binding DatabaseKindIndex, Mode=TwoWay}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBoxItem Name="SqlServerChoice" Content="SQL Server" />
+              <ListBoxItem Name="SqliteChoice" Content="SQLite" />
+            </ListBox>
+          </StackPanel>
+          <!-- the second model of a file keeps the file's type -->
+          <StackPanel IsVisible="{Binding !ShowKindChoice}">
+            <TextBlock Classes="label" Text="Database type" />
+            <Panel Height="30">
+              <StackPanel Name="KindTextSqlite" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding IsSqlite}">
+                <TextBlock Text="SQLite" />
+                <TextBlock Classes="subtle" Text="This file holds SQLite models." />
+              </StackPanel>
+              <StackPanel Name="KindTextSqlServer" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding IsSqlServer}">
+                <TextBlock Text="SQL Server" />
+                <TextBlock Classes="subtle" Text="This file holds SQL Server models." />
+              </StackPanel>
+            </Panel>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,28,*">
             <StackPanel Spacing="14">
               <StackPanel>
                 <TextBlock Classes="label" Text="Model name" />
@@ -62,6 +87,7 @@
                          Classes.invalid="{Binding ModelNameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Name="ModelNameError" Classes="fieldError" Text="{Binding ModelNameError}" IsVisible="{Binding ModelNameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
+              <StackPanel Spacing="14" IsVisible="{Binding IsSqlServer}">
               <StackPanel>
                 <TextBlock Classes="label" Text="Server" />
                 <TextBox Name="ServerBox" Text="{Binding Server}"
@@ -85,8 +111,9 @@
                   <TextBlock Classes="fieldError" Text="{Binding PasswordError}" IsVisible="{Binding PasswordError, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
               </StackPanel>
+              </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="0">
+            <StackPanel Grid.Column="2" Name="SqlServerRight" Spacing="0" IsVisible="{Binding IsSqlServer}">
               <TextBlock Classes="label" Text="Database" />
               <Grid ColumnDefinitions="*,8,Auto">
                 <ComboBox Name="DatabaseBox" ItemsSource="{Binding Databases}" SelectedItem="{Binding SelectedDatabase}" HorizontalAlignment="Stretch" PlaceholderText="Load the server's databases"
@@ -109,6 +136,25 @@
               </Border>
             </StackPanel>
           </Grid>
+          <!-- SQLite: the file row spans the dialog -->
+          <StackPanel IsVisible="{Binding IsSqlite}">
+            <TextBlock Classes="label" Text="Database file" />
+            <Grid ColumnDefinitions="*,8,Auto">
+              <TextBox Name="SqliteFileBox" Text="{Binding SqliteFile}" PlaceholderText="Choose a SQLite database file" ToolTip.Tip="{Binding SqliteFile}"
+                       Classes.invalid="{Binding SqliteFileError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Grid.Column="2" Name="BrowseSqliteButton" Command="{Binding BrowseSqliteFileCommand}" IsEnabled="{Binding !IsWorking}" ToolTip.Tip="Choose the SQLite database file">
+                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IconFolder}" Width="14" Height="14" /><TextBlock Text="Browse…" /></StackPanel>
+              </Button>
+            </Grid>
+            <TextBlock Name="SqliteFileError" Classes="fieldError" Text="{Binding SqliteFileError}" IsVisible="{Binding SqliteFileError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <Border Name="SqliteNote" Classes="callout" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" IsVisible="{Binding IsSqlite}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconInfo}" Width="16" Height="16" VerticalAlignment="Top" Foreground="{DynamicResource SubtleText}" />
+              <TextBlock FontSize="12" TextWrapping="Wrap" Text="Reads the file's tables and views. SQLite has no stored procedures, functions or sequences." />
+            </StackPanel>
+          </Border>
+          </StackPanel>
 
           <!-- 3. objects -->
           <DockPanel IsVisible="{Binding IsObjectsStep}" Height="440">

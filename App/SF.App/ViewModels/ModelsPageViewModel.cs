@@ -95,6 +95,9 @@ internal sealed partial class ModelsPageViewModel : PageViewModel
             if(conInfo == null)
                 return null;
 
+            if(conInfo.Kind == DatabaseKind.Sqlite)
+                return $"SQLite file {conInfo.Server}";
+
             return $"{conInfo.Server} / {conInfo.Database}";
         }
     }

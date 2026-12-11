@@ -14,9 +14,10 @@ namespace SF.Sqlite;
 internal static partial class SqliteSchema
 {
     /// <summary>
-    /// The schema name of every object: SQLite's own name for the main database.
+    /// The schema name of every object: SQLite's main database, written in PascalCase like every name of the generated
+    /// C# (AppDb.Main.Table). The SQL text carries it too, as [Main].[Table].
     /// </summary>
-    public const string SchemaName = "main";
+    public const string SchemaName = "Main";
 
     /// <summary>
     /// Opens the database file read-only (a wrong path fails instead of creating an empty database) and without
@@ -105,7 +106,7 @@ internal static partial class SqliteSchema
     }
 
     /// <summary>
-    /// The triggers, in the shape of StoreUtils.GetTriggers: the first key is the schema (always "main"), the second
+    /// The triggers, in the shape of StoreUtils.GetTriggers: the first key is the schema (always "Main"), the second
     /// the table or view name as the database has it, and the value the trigger names. A trigger keeps the table name
     /// as its CREATE TRIGGER wrote it ("ON store" for the table Store), so it is matched to the table the way SQLite
     /// matches names (case-insensitive).

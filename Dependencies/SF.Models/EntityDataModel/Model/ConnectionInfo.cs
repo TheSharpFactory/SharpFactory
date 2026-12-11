@@ -7,6 +7,7 @@ public sealed class ConnectionInfo : ModelBase
     private string _user = null;
     private string _password = null;
     private bool? _disableIntegratedSecurity = false;
+    private DatabaseKind _kind = DatabaseKind.SqlServer;
 
     public string Server
     {
@@ -68,6 +69,21 @@ public sealed class ConnectionInfo : ModelBase
             }
         }
     }
+    /// <summary>
+    /// The database: SQL Server (the default, never written to the model file) or SQLite, whose file path is in Server.
+    /// </summary>
+    public DatabaseKind Kind
+    {
+        get { return _kind; }
+        set
+        {
+            if(_kind != value)
+            {
+                _kind = value;
+                OnPropertyChanged(nameof(Kind));
+            }
+        }
+    }
     public ConnectionInfo Clone()
     {
         var result = new ConnectionInfo
@@ -76,7 +92,8 @@ public sealed class ConnectionInfo : ModelBase
             Database = _dataBase,
             User = _user,
             Password = _password,
-            DisableIntegratedSecurity = _disableIntegratedSecurity
+            DisableIntegratedSecurity = _disableIntegratedSecurity,
+            Kind = _kind
         };
         return result;
     }

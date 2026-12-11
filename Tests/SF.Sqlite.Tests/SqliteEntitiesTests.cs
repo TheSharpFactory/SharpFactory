@@ -171,9 +171,9 @@ CREATE TABLE Underscore (Id INTEGER PRIMARY KEY, ""_"" INT);
                 Assert.Equal("Good", schema.Entities[0].SN);
 
                 Assert.Equal(3, notSupported.Count);
-                Assert.Contains("Tables: main." + cafe + " (the name cannot become a C# name)", notSupported);
-                Assert.Contains("Tables: main.Odd.Column (column 'a.b' has characters that are not supported)", notSupported);
-                Assert.Contains("Tables: main.Underscore (column '_' cannot become a C# name)", notSupported);
+                Assert.Contains("Tables: Main." + cafe + " (the name cannot become a C# name)", notSupported);
+                Assert.Contains("Tables: Main.Odd.Column (column 'a.b' has characters that are not supported)", notSupported);
+                Assert.Contains("Tables: Main.Underscore (column '_' cannot become a C# name)", notSupported);
 
                 //no list given: the objects are still left out
                 var model2 = CreateModel();
