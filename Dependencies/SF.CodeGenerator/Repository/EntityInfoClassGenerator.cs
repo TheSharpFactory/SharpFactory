@@ -72,6 +72,7 @@ public static partial class RepoGenerator
               new UsingNamespace { Name = "System" },
               new UsingNamespace { Name = "System.Data" },
               new UsingNamespace { Name = "System.Collections.Generic" },
+              new UsingNamespace { Name = "System.Collections.Frozen" },
               new UsingNamespace { Name = queryNamespace }
             };
 
@@ -97,7 +98,7 @@ public static partial class RepoGenerator
             PropertyExtensions.Auto(TypeInfo.String, EntityInfoProperties.InsertProjection);
             PropertyExtensions.Auto(TypeInfo.String, EntityInfoProperties.InsertedProjection);
             PropertyExtensions.Auto(TypeInfo.String, EntityInfoProperties.DeletedProjection);
-            PropertyExtensions.Auto(new TypeInfo($"Dictionary<int, {Common.Names.RepositoryPropertyInfo}>"), EntityInfoProperties.Props);
+            PropertyExtensions.Auto(new TypeInfo($"FrozenDictionary<int, {Common.Names.RepositoryPropertyInfo}>"), EntityInfoProperties.Props);
 
             CSharpFile.CloseType();
 
@@ -348,11 +349,11 @@ public static partial class RepoGenerator
                     CSharpFile.Append("}},");
                 }
 
-                CSharpFile.Append("},");
+                CSharpFile.Append("}.ToFrozenDictionary(),");
             }
             else
             {
-                CSharpFile.Append($" {EntityInfoProperties.Props} = new Dictionary<int, {Common.Names.RepositoryPropertyInfo}>(0),");
+                CSharpFile.Append($" {EntityInfoProperties.Props} = FrozenDictionary<int, {Common.Names.RepositoryPropertyInfo}>.Empty,");
             }
             //b.Append($" {EntityInfoProperties.PropCount} = {propCount},");
             CSharpFile.Append(" }},");
@@ -390,11 +391,11 @@ public static partial class RepoGenerator
                     CSharpFile.Append("}},");
                 }
 
-                CSharpFile.Append("},");
+                CSharpFile.Append("}.ToFrozenDictionary(),");
             }
             else
             {
-                CSharpFile.Append($" {EntityInfoProperties.Props} = new Dictionary<int, {Common.Names.RepositoryPropertyInfo}>(0),");
+                CSharpFile.Append($" {EntityInfoProperties.Props} = FrozenDictionary<int, {Common.Names.RepositoryPropertyInfo}>.Empty,");
             }
             //b.Append($" {EntityInfoProperties.PropCount} = {propCount},");
             CSharpFile.Append("}},");

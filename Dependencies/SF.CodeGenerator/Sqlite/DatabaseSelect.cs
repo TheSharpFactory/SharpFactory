@@ -440,13 +440,15 @@ public static partial class Database
         /// </summary>
         private static void WriteProjection(ref SqlText w, EntityInfo entityInfo, string alias)
         {
-            var first = true;
-            foreach(var prop in entityInfo.Props.Values)
+            //by key, 0 to Count - 1: the keys are the property enum's values, in column order (a FrozenDictionary
+            //does not define the order it enumerates in)
+            var props = entityInfo.Props;
+            for(var i = 0; i < props.Count; i++)
             {
-                if(!first)
+                var prop = props[i];
+                if(i > 0)
                     w.Append(',');
 
-                first = false;
                 w.Append(alias);
                 w.Append('.');
                 w.Append(prop.Column);

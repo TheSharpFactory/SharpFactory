@@ -61,6 +61,8 @@ public static partial class RepoGenerator
 
         if(hasNavProps)
         {
+            //the navigation property infos are built once, then only read: a FrozenDictionary
+            usingNamespaces.Add(new UsingNamespace { Name = "System.Collections.Frozen" });
             if(string.CompareOrdinal(propEnumNamespace, navPropEnumNamespace) != 0)
                 usingNamespaces.Add(new UsingNamespace { Name = navPropEnumNamespace });
 
@@ -179,7 +181,7 @@ public static partial class RepoGenerator
             CSharpFile.OpenRegion("Navigation Property Info");
             var rootEnumNamespace = model.Name + "E.";//this uses an alias to reduce the size
             CSharpFile.Comment($"Contains information about the Navigation Properties for this entity.");
-            CSharpFile.AppendIndented($"private static readonly {dicType} {NavPropInfosField} = new {dicType}({entity.NPs.Count}){{ ");
+            CSharpFile.AppendIndented($"private static readonly Frozen{dicType} {NavPropInfosField} = new {dicType}({entity.NPs.Count}){{ ");
             foreach(var nav in entity.NPs)
             {
                 var fk = model.FKeys.GetById(nav.FKId);
@@ -223,7 +225,7 @@ public static partial class RepoGenerator
                 CSharpFile.Append("} } },");
             }
 
-            CSharpFile.Append(" };");
+            CSharpFile.Append(" }.ToFrozenDictionary();");
             CSharpFile.EmptyLine();
             CSharpFile.CloseRegion();
         }

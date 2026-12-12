@@ -27,7 +27,8 @@ public static partial class RepoGenerator
             {
               new UsingNamespace { Name = "System" },
               new UsingNamespace { Name = "System.Data" },
-              new UsingNamespace { Name = "System.Collections.Generic" }
+              new UsingNamespace { Name = "System.Collections.Generic" },
+              new UsingNamespace { Name = "System.Collections.Frozen" }
             };
 
             if(modelContainer.HasEntities || modelContainer.HasViews || modelContainer.HasStoredProcEntities)
@@ -381,7 +382,7 @@ public static partial class RepoGenerator
             //first generate the int id's to make it superfast to look up
             var entityInfoName = Common.Names.RepositoryEntityInfo;
             CSharpFile.Comment("this is the info necesary for Sql query composition. It is public so the repositories can interact with each other.");
-            CSharpFile.LineNoEnding($"public static readonly Dictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupEntityInfosFieldName()} = new Dictionary<int, {entityInfoName}>({entityCount})");
+            CSharpFile.LineNoEnding($"public static readonly FrozenDictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupEntityInfosFieldName()} = new Dictionary<int, {entityInfoName}>({entityCount})");
             CSharpFile.OpenBlock();
             foreach(var model in modelContainer.Models)
             {
@@ -389,7 +390,8 @@ public static partial class RepoGenerator
                 GenerateEntityInfoDictionaryBody(model, ModelObjectType.Views);
             }
 
-            CSharpFile.CloseBlockWithSemicolon();
+            //built once, then only read: frozen for the lookups
+            CSharpFile.CloseBlock("}.ToFrozenDictionary();");
         }
 
         private static void GenerateEntityInfoDictionaryBody(Model model, ModelObjectType objectType)
@@ -427,7 +429,7 @@ public static partial class RepoGenerator
             //first generate the int id's to make it superfast to look up
             var entityInfoName = Common.Names.RepositoryEntityInfo;
             CSharpFile.Comment("this is the info necesary for Sql query composition. It is public so the repositories can interact with each other.");
-            CSharpFile.LineNoEnding($"public static readonly Dictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupStoredProcInfosFieldName()} = new Dictionary<int, {entityInfoName}>({procCount})");
+            CSharpFile.LineNoEnding($"public static readonly FrozenDictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupStoredProcInfosFieldName()} = new Dictionary<int, {entityInfoName}>({procCount})");
             CSharpFile.OpenBlock();
             foreach(var model in modelContainer.Models)
             {
@@ -445,7 +447,8 @@ public static partial class RepoGenerator
                 }
             }
 
-            CSharpFile.CloseBlockWithSemicolon();
+            //built once, then only read: frozen for the lookups
+            CSharpFile.CloseBlock("}.ToFrozenDictionary();");
         }
         private static void GenerateFunctionEntityInfoDictionary(ModelContainer modelContainer, int funcCount)
         {
@@ -453,7 +456,7 @@ public static partial class RepoGenerator
 
             var entityInfoName = Common.Names.RepositoryEntityInfo;
             CSharpFile.Comment("this is the info necesary for Sql query composition. It is public so the repositories can interact with each other.");
-            CSharpFile.LineNoEnding($"public static readonly Dictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupFunctionInfosFieldName()} = new Dictionary<int, {entityInfoName}>({funcCount})");
+            CSharpFile.LineNoEnding($"public static readonly FrozenDictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupFunctionInfosFieldName()} = new Dictionary<int, {entityInfoName}>({funcCount})");
             CSharpFile.OpenBlock();
             foreach(var model in modelContainer.Models)
             {
@@ -471,7 +474,8 @@ public static partial class RepoGenerator
                 }
             }
 
-            CSharpFile.CloseBlockWithSemicolon();
+            //built once, then only read: frozen for the lookups
+            CSharpFile.CloseBlock("}.ToFrozenDictionary();");
         }
         private static void GenerateSequenceEntityInfoDictionary(ModelContainer modelContainer, int procCount)
         {
@@ -479,7 +483,7 @@ public static partial class RepoGenerator
 
             var entityInfoName = Common.Names.RepositoryEntityInfo;
             CSharpFile.Comment("this is the info necesary for Sql query composition. It is public so the repositories can interact with each other.");
-            CSharpFile.LineNoEnding($"public static readonly Dictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupSequenceInfosFieldName()} = new Dictionary<int, {entityInfoName}>({procCount})");
+            CSharpFile.LineNoEnding($"public static readonly FrozenDictionary<int, {entityInfoName}> {Common.GenerateRepositoryLookupSequenceInfosFieldName()} = new Dictionary<int, {entityInfoName}>({procCount})");
             CSharpFile.OpenBlock();
             foreach(var model in modelContainer.Models)
             {
@@ -497,7 +501,8 @@ public static partial class RepoGenerator
                 }
             }
 
-            CSharpFile.CloseBlockWithSemicolon();
+            //built once, then only read: frozen for the lookups
+            CSharpFile.CloseBlock("}.ToFrozenDictionary();");
         }
     }
 }

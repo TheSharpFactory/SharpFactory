@@ -3,6 +3,17 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **The generated code's lookups are FrozenDictionary.** The dictionaries the generated repositories build once and
+  then only read are `FrozenDictionary`: `RepoLookup.Entities`, `StoredProcs`, `Functions` and `Sequences`,
+  `EntityInfo.Props`, and each repository's navigation property infos. Sync your solution to regenerate the code;
+  the SQL it sends does not change.
+
+---
+
 ## 1.2.3.7 — 2026-12-12
 
 ### Changes

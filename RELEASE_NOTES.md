@@ -5,6 +5,37 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Frozen lookups in the generated code (SF-246)
+
+Changes
+- Dictionaries the generated code fills once and never changes are `FrozenDictionary` (the user, 2026-12-12: only
+  generated code reads them, and what they cost at startup does not matter):
+  - `RepoLookup.Entities`, `StoredProcs`, `Functions`, `Sequences`: `FrozenDictionary<int, EntityInfo>`, written as
+    `new Dictionary<int, EntityInfo>(n) { ... }.ToFrozenDictionary();` (`LookupClassGenerator.cs`);
+  - `EntityInfo.Props`: `FrozenDictionary<int, PropertyInfo>`, `.ToFrozenDictionary()` or
+    `FrozenDictionary<int, PropertyInfo>.Empty` (`EntityInfoClassGenerator.cs`);
+  - each repository's `_navPropInfos`: `FrozenDictionary<XxxNavProp, NavPropertyInfo>`, with `using
+    System.Collections.Frozen` only in repositories that have navigation properties (`EntityRepoGenerator.cs`).
+  `Database._conStrings` stays a `Dictionary`: `RegisterModelConnectionString` adds to it.
+- The three SQL writers that walk an entity's columns in order (SQL Server `WriteProjection`, SQLite
+  `WriteProjection` and `WriteInsertReturningColumns`) read `Props[0]` to `Props[Count - 1]` instead of enumerating
+  `Props.Values`: the keys are the property enum's values, written in column order without explicit numbers, while a
+  `FrozenDictionary` does not define its enumeration order (in practice sparse keys come out scrambled). Same
+  columns, same order, so the SQL text does not change.
+- The generated SQL Server code changes in 11 files (the golden list): `RepoLookup.cs`, `EntityInfo.cs`,
+  `SQLEngine/DatabaseSelect.cs` and the 8 repositories with navigation properties.
+
+Tests
+- The runtime runners run the regenerated code against SQL Server (`PagingRunner`) and SQLite (`SqliteRunner`):
+  every case passes, so the projections, inserts and navigation properties read the right columns.
+- A Sonnet 5.5 review found no bugs; its note on the enumeration order of `Props.Values` led to the change above.
+- Building every lookup of a 5,000-table model (20 columns each) frozen took 5 to 21 ms against 1 to 13 ms for
+  `Dictionary`; 2 million lookups took about 6 ms either way.
+
+---
+
 ## 1.2.3.7 — 2026-12-12
 
 ### Light command line, install scripts, self-update (SF-245)
