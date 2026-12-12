@@ -5,6 +5,53 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Light command line, install scripts, self-update (SF-245)
+
+Changes
+- release.yml publishes a light command line for every OS beside the full one: the same program framework-dependent
+  (`--self-contained false`, single file, native libraries inside, `RollForward=Major` so it also runs on a newer
+  .NET), `sharpfactory-cli-light-<rid>.zip` / `.tar.gz`, with its licenses. About 3 MB to download (4 MB on
+  Windows; 9 to 11 MB unpacked) instead of about 34 MB; it needs .NET 10 or later. THIRD-PARTY-NOTICES says the light
+  downloads leave out the .NET runtime.
+- `sharpfactory self-update [--check] [--json]`: asks GitHub for the latest release and installs this copy's kind
+  over it (`IsLightBuild`: the `SelfContained` assembly metadata, false for a light publish; the OS and processor
+  from `OperatingSystem` and `ProcessArchitecture`, since a distribution's .NET names itself after the distribution).
+  The app's update code does the work, compiled into the command line from `App/SF.App/Services/Updates` (the app is
+  not changed): the signed SHA256SUMS.txt, the package's hash, the swap with `*.sf-old` and putting things back on a
+  failure. The first run after an update deletes what it left. A build from the source, a copy run through dotnet
+  and the copy in the app's download (which the app's update replaces) say why they cannot update themselves.
+  `--check` exits with 1 when a newer version is out, as `update --check` does when a model would change.
+- `install.sh` (Linux x64, macOS x64 and arm64; POSIX sh, curl or wget) and `install.ps1` (Windows x64 and arm64;
+  Windows PowerShell 5.1 and PowerShell 7) at the repository's root: the newest release's command line, the light one
+  with `--lightweight` / `-Lightweight` (a warning when no .NET 10 or later is found), checked against the signature
+  of SHA256SUMS.txt (openssl in install.sh, when installed; Windows' CNG in install.ps1) and its SHA-256, installed in
+  `~/.sharpfactory` or `%LOCALAPPDATA%\Programs\sharpfactory` (`--dir`, `-Dir`); install.ps1 adds the folder to the
+  user's PATH (`-NoPath` leaves it), install.sh says what to add (`~/.zprofile` for zsh, macOS's shell). Both find
+  the newest release through the `releases/latest` redirect (GitHub's API allows 60 calls an hour per address);
+  install.ps1 runs in a scope of its own, so `irm | iex` leaves no settings or variables in the session.
+  `.gitattributes` keeps `*.sh` on LF.
+
+Tests
+- SF.Cli.Tests `SelfUpdateTests` (14): the download names, which copies can update themselves, the newest version
+  left as it is, `--check`, a light copy getting the light download and a full copy the full one (zip and tar.gz),
+  a release not signed with the key, a release without this copy's download, the clean-up after an update, the
+  build's kind, the release key built in. `InstallScriptTests` (3): the scripts' key is the release key, install.sh
+  has LF only, release.yml and the scripts name every download self-update asks for. SF.Cli.Tests 110 + 4 skipped.
+- Reviewed by Sonnet 5.5 twice (the command, then the release and the scripts); fixed from what held up: the OS and
+  processor from the system rather than the runtime's name, a test of the build's kind, the zsh profile, the
+  scope under `iex`, the API's rate limit.
+- By hand: release.yml's two publishes for win-x64 (81 MB full, 11 MB light) each asked GitHub which download they
+  take (`self-update --check --json`: `sharpfactory-cli-win-x64.zip`, `sharpfactory-cli-light-win-x64.zip`); the light
+  linux-x64 build ran on the .NET 11 SDK image (only .NET 11 installed); install.ps1 installed the real 1.2.3.6 in
+  Windows PowerShell 5.1 and PowerShell 7, and its signature check passed the real SHA256SUMS.txt and failed it with
+  one byte changed; install.sh installed the real 1.2.3.6 in that image (openssl check passed, and failed on a changed
+  file); `--lightweight` asked for `sharpfactory-cli-light-linux-x64.tar.gz`, which the first release with this
+  change will have.
+
+---
+
 ## 1.2.3.6 — 2026-12-11
 
 ### Navigation properties: Append after Then (SF-243)

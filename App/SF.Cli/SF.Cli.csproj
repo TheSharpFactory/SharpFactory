@@ -12,6 +12,23 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SF.Cli.Tests" />
+    <!-- self-update: which download this build is. A self-contained publish installs the full download (with .NET);
+         any other build the light one, which needs .NET installed -->
+    <AssemblyMetadata Include="SelfContained" Value="$(SelfContained)" />
+  </ItemGroup>
+
+  <!-- self-update runs the app's update code (download, signature, swap) as it is, compiled in from the app's folder,
+       so the app and the command line check and install releases the same way -->
+  <ItemGroup>
+    <Compile Include="..\SF.App\Services\Updates\InstallLocation.cs" Link="Updates\InstallLocation.cs" />
+    <Compile Include="..\SF.App\Services\Updates\ReleaseInfo.cs" Link="Updates\ReleaseInfo.cs" />
+    <Compile Include="..\SF.App\Services\Updates\UpdateCancellation.cs" Link="Updates\UpdateCancellation.cs" />
+    <Compile Include="..\SF.App\Services\Updates\UpdateChecker.cs" Link="Updates\UpdateChecker.cs" />
+    <Compile Include="..\SF.App\Services\Updates\UpdateInstaller.cs" Link="Updates\UpdateInstaller.cs" />
+    <Compile Include="..\SF.App\Services\Updates\UpdateProgress.cs" Link="Updates\UpdateProgress.cs" />
+    <Compile Include="..\SF.App\Services\Updates\UpdateSignature.cs" Link="Updates\UpdateSignature.cs" />
+    <!-- the public key releases are signed for: the same file the app embeds and release.yml checks -->
+    <EmbeddedResource Include="..\SF.App\Packaging\update-signing-key.pem" LogicalName="update-signing-key.pem" Link="Updates\update-signing-key.pem" />
   </ItemGroup>
 
   <ItemGroup>

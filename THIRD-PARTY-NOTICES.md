@@ -23,6 +23,8 @@ MIT License, Copyright (c) 2020 Microsoft Corporation. The license text is under
 ## In the release downloads
 
 The downloads are self-contained: besides The Sharp Factory they include the .NET runtime and the packages below.
+The light command line downloads (`sharpfactory-cli-light-*`) are the exception: they use the .NET installed on
+the computer and include only the packages.
 Every download also has a `licenses` folder with the license and notice files these packages ship themselves,
 among them the third-party notices of the .NET runtime, of Skia and HarfBuzz (the graphics and text libraries
 under SkiaSharp and HarfBuzzSharp) and of Oniguruma (under Onigwrap).

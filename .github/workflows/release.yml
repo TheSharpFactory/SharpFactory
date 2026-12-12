@@ -58,17 +58,28 @@ jobs:
 
             cp LICENSE THIRD-PARTY-NOTICES.md out/app-$rid/
             cp LICENSE THIRD-PARTY-NOTICES.md out/cli-$rid/
+
+            # the light command line: the same program without .NET in it, for computers that have .NET 10 or later
+            # (RollForward=Major: it also runs on a newer .NET); self-update keeps it light (SelfContained=false)
+            dotnet publish App/SF.Cli/SF.Cli.csproj -c Release -r $rid --self-contained false \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:RollForward=Major \
+              -o out/cli-light-$rid
+            python3 .github/scripts/collect_licenses.py out/cli-light-$rid/licenses App/SF.Cli/obj/project.assets.json
+            rm -f out/cli-light-$rid/*.pdb
+            cp LICENSE THIRD-PARTY-NOTICES.md out/cli-light-$rid/
           done
 
           # Windows: zip
           for rid in win-x64 win-arm64; do
             (cd out/app-$rid && zip -r ../../dist/TheSharpFactory-$rid.zip .)
             (cd out/cli-$rid && zip -r ../../dist/sharpfactory-cli-$rid.zip .)
+            (cd out/cli-light-$rid && zip -r ../../dist/sharpfactory-cli-light-$rid.zip .)
           done
 
           # Linux: tar.gz keeps the executable bit
           tar -czf dist/TheSharpFactory-linux-x64.tar.gz -C out/app-linux-x64 .
           tar -czf dist/sharpfactory-cli-linux-x64.tar.gz -C out/cli-linux-x64 .
+          tar -czf dist/sharpfactory-cli-light-linux-x64.tar.gz -C out/cli-light-linux-x64 .
 
           # macOS: an .app bundle (unsigned: the first time macOS blocks it; System Settings > Privacy & Security >
           # Open Anyway, or right-click > Open on macOS 14 and earlier);
@@ -83,6 +94,7 @@ jobs:
             sed "s/{VERSION}/$version/g" App/SF.App/Packaging/macOS/Info.plist > $bundle/Contents/Info.plist
             (cd out/bundle-$rid && zip -r -y ../../dist/TheSharpFactory-$rid.zip TheSharpFactory.app)
             tar -czf dist/sharpfactory-cli-$rid.tar.gz -C out/cli-$rid .
+            tar -czf dist/sharpfactory-cli-light-$rid.tar.gz -C out/cli-light-$rid .
           done
 
           # the app checks the download it updates itself with against this file

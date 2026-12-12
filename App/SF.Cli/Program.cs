@@ -27,6 +27,8 @@ internal static class Program
     {
         LogManager.Enable(AppPaths.LogsFolder);
         IOUtils.LogFolder = AppPaths.LogsFolder;
+        //the first run after self-update deletes what the update left (the old program could not be deleted while it ran)
+        SelfUpdate.CleanUpAfterUpdate(Environment.ProcessPath);
 
         try
         {
@@ -81,6 +83,8 @@ internal static class Program
                 return Update(args);
             case "info":
                 return Info(args);
+            case "self-update":
+                return SelfUpdate.Run(args);
             case "version":
             case "--version":
                 if(!json)

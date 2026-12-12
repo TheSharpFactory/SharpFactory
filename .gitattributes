@@ -63,3 +63,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# shell scripts run on Linux and macOS: Unix line endings in every checkout
+*.sh text eol=lf

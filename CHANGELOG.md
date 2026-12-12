@@ -3,6 +3,19 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **A light command line, install scripts and `self-update`.** Each release has a light download of the command
+  line for every OS (`sharpfactory-cli-light-win-x64.zip`, ...): about 3 MB instead of about 34 MB, for computers
+  that have .NET 10 or later, as any .NET SDK brings. `install.sh` (Linux, macOS) and `install.ps1` (Windows) install
+  the newest release, the light one with `--lightweight` (`-Lightweight`), after checking it against the release's
+  signed checksums. `sharpfactory self-update` installs the next release over the command line, the same kind it is
+  (`--check` only says whether there is one); the copy in the app's download is updated by the app, as before.
+
+---
+
 ## 1.2.3.6 — 2026-12-11
 
 ### Fixes

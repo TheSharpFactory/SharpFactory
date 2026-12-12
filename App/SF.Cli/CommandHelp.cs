@@ -176,6 +176,18 @@ internal sealed class CommandHelp
             },
             new CommandHelp
             {
+                Name = "self-update",
+                Synopsis = "sharpfactory self-update [--check] [--json]",
+                Summary = "Installs the newest release of the command line over this copy (a light copy stays light).",
+                Details = Join(new[]
+                {
+                    "  --check                         install nothing; exit code 1 when a newer version is out",
+                    "The download must match the release's checksums, signed with The Sharp Factory's key; a failure leaves",
+                    "this copy as it was. The copy in the app's download is updated by the app.",
+                }, _json),
+            },
+            new CommandHelp
+            {
                 Name = "help",
                 Synopsis = "sharpfactory help [<command>] [--json]",
                 Summary = "Shows this list, or everything about one command (also: <command> --help).",

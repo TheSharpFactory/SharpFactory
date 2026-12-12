@@ -151,6 +151,20 @@ generated projects are never touched: only files that start with the Sharp Facto
 `sharpfactory` does everything the app does, so a script, a build or an AI agent can make and keep a model file
 without the window. `sharpfactory help` lists the commands and `sharpfactory help <command>` shows one's options.
 
+It comes with the app, and on its own. The install scripts put the newest release in a folder of its own and check
+it against the release's signed checksums:
+
+```
+curl -fsSL https://raw.githubusercontent.com/TheSharpFactory/SharpFactory/main/install.sh | sh
+irm https://raw.githubusercontent.com/TheSharpFactory/SharpFactory/main/install.ps1 | iex
+```
+
+On a computer that has .NET 10 or later (any .NET SDK does), the light download is about 3 MB instead of about 34 MB:
+`sh -s -- --lightweight` after `install.sh`, or
+`& ([scriptblock]::Create((irm https://raw.githubusercontent.com/TheSharpFactory/SharpFactory/main/install.ps1))) -Lightweight`.
+The downloads are also on the release page (`sharpfactory-cli-<os>`, `sharpfactory-cli-light-<os>`).
+`sharpfactory self-update` installs the next release of the same kind: a light copy stays light.
+
 ```
 sharpfactory new <model.edmj> <model name> <connection> <objects> [settings]
 sharpfactory add <model.edmj> <model name> <connection> <objects>
@@ -164,6 +178,7 @@ sharpfactory update <model.edmj> [--model <name>] [--add <Schema.Name,...>] [--r
 sharpfactory sync <model.edmj> <solution.sln|.slnx> [--preview] [--files]
 sharpfactory generate <model.edmj> <output folder>
 sharpfactory info <model.edmj>
+sharpfactory self-update [--check]
 sharpfactory --version
 ```
 
