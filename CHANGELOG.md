@@ -3,7 +3,7 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
-## Unreleased
+## 1.2.3.7 — 2026-12-12
 
 ### Changes
 
