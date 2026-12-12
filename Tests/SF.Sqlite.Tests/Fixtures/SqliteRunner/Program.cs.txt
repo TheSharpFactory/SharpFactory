@@ -880,6 +880,9 @@ internal static class Program
 
         Pass("navigation properties Warehouse to Shipments and Shipments1");
 
+        //paths of navigation properties: Then goes one level deeper, Append starts again from the query's entity
+        CheckNavPaths(schema, from, to);
+
         //the self reference: an employee and its manager
         var employees = schema.Employee.ToList(CreateEmployeeQuery().EndPredicate().BeginSorting().OrderBy(EmployeeProperty.Id).EndSorting().BeginNavProps().Append(EmployeeNavProperty.Employee1).EndNavProps());
         CheckCount("employees with managers", CountRows(employees), 3);
@@ -893,6 +896,62 @@ internal static class Program
         }
 
         Pass("navigation property Employee manager (self reference)");
+    }
+
+    /// <summary>
+    /// Paths of navigation properties on the shipment between the two warehouses: each Append starts a path from the
+    /// query's entity, each Then goes one level deeper, and a navigation property appended again is the same one. An Append
+    /// after a Then used to compare its number with the step before it (a number of another entity) and was dropped when
+    /// they were the same; appending the same navigation property again after a Then threw instead of adding a second path.
+    /// </summary>
+    private static void CheckNavPaths(SFTest.Repository.Container.Interfaces.TestDb.Main.ISchemaRepositoryContainer schema, Warehouse from, Warehouse to)
+    {
+        //four levels: the destination, the shipments into it, each one's origin, the shipments out of that (without a
+        //filter: a filter with a path this deep is another fault, in the SQL)
+        var all = schema.Shipment.ToList(new Query<ShipmentProperty>().BeginNavProps().Append(ShipmentNavProperty.Warehouse1).Then(WarehouseNavProperty.Shipments1).Then(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments).EndNavProps());
+        Shipment deep = null;
+        foreach(var row in all)
+        {
+            if(row.FromWarehouseId == from.Id)
+                deep = row;
+        }
+
+        var into = deep?.Warehouse1?.Shipments1;
+        if(into == null || into.Count != 1 || into[0].Warehouse == null || into[0].Warehouse.Id != from.Id || into[0].Warehouse.Shipments == null || into[0].Warehouse.Shipments.Count != 1)
+            throw new InvalidOperationException("four levels of navigation properties with Then: a level is missing or wrong");
+
+        Pass("four levels of navigation properties with Then");
+
+        //Append after Then: Warehouse1 has the same number in its enum as Shipments1, the step before it, in its own
+        var appended = schema.Shipment.Single(ShipmentsFrom(from).BeginNavProps().Append(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments1).Append(ShipmentNavProperty.Warehouse1).EndNavProps());
+        if(appended.Warehouse == null || appended.Warehouse.Id != from.Id)
+            throw new InvalidOperationException("Append after Then: the first path's Warehouse is missing or wrong");
+        if(appended.Warehouse1 == null || appended.Warehouse1.Id != to.Id)
+            throw new InvalidOperationException("Append after Then: Warehouse1, appended after the Then, was not loaded");
+
+        Pass("Append after Then");
+
+        //the same navigation property appended again: two paths below one Shipments
+        var branchQuery = new Query<WarehouseProperty>()
+            .BeginPredicate().Where(WarehouseProperty.Id).Equals(from.Id).EndPredicate()
+            .BeginNavProps()
+                .Append(WarehouseNavProperty.Shipments).Then(ShipmentNavProperty.Warehouse1)
+                .Append(WarehouseNavProperty.Shipments).Then(ShipmentNavProperty.Warehouse)
+            .EndNavProps();
+        var branched = schema.Warehouse.Single(branchQuery);
+        if(branched.Shipments == null || branched.Shipments.Count != 1)
+            throw new InvalidOperationException($"the same navigation property appended twice: {CountRows(branched.Shipments)} shipments, expected 1");
+
+        var shipment = branched.Shipments[0];
+        if(shipment.Warehouse1 == null || shipment.Warehouse1.Id != to.Id || shipment.Warehouse == null || shipment.Warehouse.Id != from.Id)
+            throw new InvalidOperationException("the same navigation property appended twice: a path below Shipments was not loaded");
+
+        Pass("the same navigation property appended twice, two paths below it");
+    }
+
+    private static Query<ShipmentProperty> ShipmentsFrom(Warehouse from)
+    {
+        return new Query<ShipmentProperty>().BeginPredicate().Where(ShipmentProperty.FromWarehouseId).Equals((int)from.Id).EndPredicate();
     }
 
     #endregion

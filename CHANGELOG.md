@@ -3,6 +3,19 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Fixes
+
+- **Navigation properties: an `Append` after a `Then` is no longer lost.** Each `Append` starts a path from the
+  query's entity and each `Then` goes one level deeper. An `Append` written after a `Then` was dropped, without an
+  error, when its number matched the last step of the path before it (`.Append(Orders).Then(Lines).Append(City)`
+  loaded no City), and appending the same navigation property again to add a second path below it threw "already
+  exists". Both now work: `.Append(Orders).Then(Lines).Append(Orders).Then(Customer)` loads the orders with their
+  lines and their customer. Sync your solution to regenerate the code; the SQL it sends does not change.
+
+---
+
 ## 1.2.3.5 — 2026-12-11
 
 ### Fixes

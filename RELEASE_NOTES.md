@@ -5,6 +5,34 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Navigation properties: Append after Then (SF-243)
+
+Fix
+- The generated `NavPropsBuilder.Append` compared the new navigation property's number with `_current`, the last step
+  of the previous path. After a `Then` that step belongs to another entity, so the numbers come from different enums:
+  when they matched, the `Append` was dropped without an error (`.Append(Orders).Then(Lines).Append(City)`, the
+  Navigation Properties page's own example, loaded no City; an agent's `.Then(WorkEpicNavProperty.Project)
+  .Append(WorkTaskNavProperty.AIVendor)` loaded no vendor); when they did not, appending the same navigation property
+  again threw "already exists" from `NavProps.Add`, and a `Then` after a dropped `Append` went below the wrong step.
+  `Append` now looks for the property among the root's own (`NavigationProperties.Contains`/`Get`), as
+  `NavProp.SubNavProp` already does one level down: an `Append` always starts from the root, a `Then` goes one level
+  deeper, and a step met again is the one already there (`NavPropsBuilderGenerator.cs`).
+- Only `NavPropsBuilder.cs` changes in the generated code (the golden list `CoverageGenerated.sha256`, one line); the
+  repositories and the SQL they send are byte-identical.
+
+Tests
+- Both runtime runners (SQL Server `PagingRunner`, SQLite `SqliteRunner`) check, on a shipment between two warehouses:
+  four levels of `Then`; an `Append` after a `Then` whose number matches the step before it (failed before the fix:
+  "Warehouse1, appended after the Then, was not loaded"); the same navigation property appended twice with a
+  `Then` after each, two paths below one `Shipments`. The paging runner adds and deletes its own warehouses and
+  shipment (`sf-paths`).
+- SF.Tests 214 + 1 skipped (with the test database; 211 + 4 without), SF.Sqlite.Tests 267, SF.Cli.Tests 97,
+  SF.CSharpWriter.Tests 242, SF.App.Tests 144 + 4 skipped.
+
+---
+
 ## 1.2.3.5 — 2026-12-11
 
 ### Command line review fixes (SF-242)

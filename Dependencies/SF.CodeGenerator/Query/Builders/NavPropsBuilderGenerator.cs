@@ -74,8 +74,15 @@ public static partial class QueryGenerator
             CSharpFile.If("_query.NavigationProperties == null");
             CSharpFile.LineIndented($"_query.NavigationProperties = new {Common.Names.NavPropCollection}()");
             CSharpFile.Line("var newNavProp = prop.CreateItem()");
-            CSharpFile.If("_current != null && _current.IntValue == newNavProp.IntValue");
+            //an Append always starts from the root: the same navigation property again is the one already at the root, so a
+            //Then after it adds a second path below it (as SubNavProp does one level down). Comparing with _current, the last
+            //step of the previous path, compared numbers of different entities and dropped the Append when they matched.
+            CSharpFile.Comment("the same navigation property again is the one already there: a Then after it adds below it");
+            CSharpFile.If("_query.NavigationProperties.Contains(newNavProp)");
+            CSharpFile.OpenBlock();
+            CSharpFile.Line("_current = _query.NavigationProperties.Get(newNavProp)");
             CSharpFile.Return($"new {Common.Names.NavPathBuilder}<{_genericProp.Name}, TTarget>(this)");
+            CSharpFile.CloseBlock();
             CSharpFile.Line("_current = newNavProp");
             CSharpFile.Line("_query.NavigationProperties.Add(newNavProp)");
             CSharpFile.Return($"new {Common.Names.NavPathBuilder}<{_genericProp.Name}, TTarget>(this)");

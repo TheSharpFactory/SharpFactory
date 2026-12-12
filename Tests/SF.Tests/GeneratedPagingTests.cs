@@ -76,6 +76,9 @@ public sealed class GeneratedPagingTests
             Assert.Contains("PASS First with two levels of navigation properties", output, StringComparison.Ordinal);
             Assert.Contains("PASS Top with two levels of navigation properties", output, StringComparison.Ordinal);
             Assert.Contains("PASS page with two levels of navigation properties, every store's region", output, StringComparison.Ordinal);
+            Assert.Contains("PASS four levels of navigation properties with Then", output, StringComparison.Ordinal);
+            Assert.Contains("PASS Append after Then", output, StringComparison.Ordinal);
+            Assert.Contains("PASS the same navigation property appended twice, two paths below it", output, StringComparison.Ordinal);
             Assert.Contains("PASS update from GetChanges", output, StringComparison.Ordinal);
             Assert.Contains("PASS update from CreateChange", output, StringComparison.Ordinal);
             Assert.Contains("PASS date comparisons, date column", output, StringComparison.Ordinal);

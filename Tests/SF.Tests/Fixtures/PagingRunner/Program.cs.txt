@@ -25,6 +25,8 @@ internal static class Program
     private const long _tooLongMarker = -4242;
     //the three rows of the comparison checks: low, middle and high values in every column that is compared
     private const string _compareMarker = "sf-compare";
+    //the two warehouses and the shipment of the navigation path checks
+    private const string _pathsMarker = "sf-paths";
 
     private static int Main()
     {
@@ -113,6 +115,9 @@ internal static class Program
         //two levels of navigation properties under TOP and paging: the second level wraps the first, which already holds
         //the limited main select, so it must not repeat the ORDER BY (an error without TOP) or the OFFSET (wrong rows)
         CheckTwoLevels(stores, regions);
+
+        //paths of navigation properties: Then goes one level deeper, Append starts again from the query's entity
+        CheckNavPaths(container);
 
         //a to-one navigation property on a paged query, sync and async
         var storePage = StorePage();
@@ -387,6 +392,70 @@ internal static class Program
             .BeginPagination().PageSize(10).PageNumber(pageNumber).ReturnTotalCount(returnTotal).EndPagination();
     }
 
+    /// <summary>
+    /// Paths of navigation properties on a shipment between two warehouses: each Append starts a path from the query's
+    /// entity, each Then goes one level deeper, and a navigation property appended again is the same one. An Append after a
+    /// Then used to compare its number with the step before it (a number of another entity) and was dropped when they
+    /// were the same; appending the same navigation property again after a Then threw instead of adding a second path.
+    /// </summary>
+    private static void CheckNavPaths(RepositoryContainer container)
+    {
+        var schema = container.TestDb.Coverage;
+        var warehouses = schema.Warehouse.ToList(new Query<WarehouseProperty>().BeginPredicate().Where(WarehouseProperty.Name).StartsWith(_pathsMarker + " ").EndPredicate().BeginSorting().OrderBy(WarehouseProperty.Id).EndSorting());
+        if(warehouses == null || warehouses.Count != 2)
+            throw new InvalidOperationException($"navigation paths: {warehouses?.Count ?? 0} warehouses, expected 2");
+
+        var from = warehouses[0];
+        var to = warehouses[1];
+
+        //four levels: the destination, the shipments into it, each one's origin, the shipments out of that (without a
+        //filter: a filter with a path this deep is another fault, in the SQL)
+        var all = schema.Shipment.ToList(new Query<ShipmentProperty>().BeginNavProps().Append(ShipmentNavProperty.Warehouse1).Then(WarehouseNavProperty.Shipments1).Then(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments).EndNavProps());
+        Shipment deep = null;
+        foreach(var row in all)
+        {
+            if(row.FromWarehouseId == from.Id)
+                deep = row;
+        }
+
+        var into = deep?.Warehouse1?.Shipments1;
+        if(into == null || into.Count != 1 || into[0].Warehouse == null || into[0].Warehouse.Id != from.Id || into[0].Warehouse.Shipments == null || into[0].Warehouse.Shipments.Count != 1)
+            throw new InvalidOperationException("four levels of navigation properties with Then: a level is missing or wrong");
+
+        Console.WriteLine("PASS four levels of navigation properties with Then");
+
+        //Append after Then: Warehouse1 has the same number in its enum as Shipments1, the step before it, in its own
+        var appended = schema.Shipment.Single(ShipmentsFrom(from.Id).BeginNavProps().Append(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments1).Append(ShipmentNavProperty.Warehouse1).EndNavProps());
+        if(appended.Warehouse == null || appended.Warehouse.Id != from.Id)
+            throw new InvalidOperationException("Append after Then: the first path's Warehouse is missing or wrong");
+        if(appended.Warehouse1 == null || appended.Warehouse1.Id != to.Id)
+            throw new InvalidOperationException("Append after Then: Warehouse1, appended after the Then, was not loaded");
+
+        Console.WriteLine("PASS Append after Then");
+
+        //the same navigation property appended again: two paths below one Shipments
+        var branchQuery = new Query<WarehouseProperty>()
+            .BeginPredicate().Where(WarehouseProperty.Id).Equals(from.Id).EndPredicate()
+            .BeginNavProps()
+                .Append(WarehouseNavProperty.Shipments).Then(ShipmentNavProperty.Warehouse1)
+                .Append(WarehouseNavProperty.Shipments).Then(ShipmentNavProperty.Warehouse)
+            .EndNavProps();
+        var branched = schema.Warehouse.Single(branchQuery);
+        if(branched.Shipments == null || branched.Shipments.Count != 1)
+            throw new InvalidOperationException($"the same navigation property appended twice: {branched.Shipments?.Count ?? 0} shipments, expected 1");
+
+        var shipment = branched.Shipments[0];
+        if(shipment.Warehouse1 == null || shipment.Warehouse1.Id != to.Id || shipment.Warehouse == null || shipment.Warehouse.Id != from.Id)
+            throw new InvalidOperationException("the same navigation property appended twice: a path below Shipments was not loaded");
+
+        Console.WriteLine("PASS the same navigation property appended twice, two paths below it");
+    }
+
+    private static Query<ShipmentProperty> ShipmentsFrom(int warehouseId)
+    {
+        return new Query<ShipmentProperty>().BeginPredicate().Where(ShipmentProperty.FromWarehouseId).Equals(warehouseId).EndPredicate();
+    }
+
     private static void CheckTwoLevels(SFTest.Repository.Interfaces.TestDb.Coverage.IStoreRepository stores, SFTest.Repository.Interfaces.TestDb.Coverage.IRegionRepository regions)
     {
         //First: the store, its region, and the region's stores (a child two levels down)
@@ -505,6 +574,9 @@ internal static class Program
                 sql.Append($"INSERT INTO Coverage.Store (CountryCode, RegionCode, Name) VALUES ('{_country}', '{code}', N'Paging {code} store {s}');");
         }
 
+        //the navigation paths: a shipment from one warehouse to the other
+        sql.Append($"INSERT INTO Coverage.Warehouse (Name) VALUES (N'{_pathsMarker} from'), (N'{_pathsMarker} to');");
+        sql.Append($"INSERT INTO Coverage.Shipment (FromWarehouseId, ToWarehouseId) SELECT f.Id, t.Id FROM Coverage.Warehouse AS f, Coverage.Warehouse AS t WHERE f.Name = N'{_pathsMarker} from' AND t.Name = N'{_pathsMarker} to';");
         //the 14th late in the day, the 15th at midnight, the 16th: for the date filters
         sql.Append($"INSERT INTO Coverage.AllTypes (BigIntCol, VarCharCol, DateCol, DateTime2Col) VALUES (1, '{_country}', '2026-11-14', '2026-11-14T23:59:59'), (2, '{_country}', '2026-11-15', '2026-11-15T00:00:00'), (3, '{_country}', '2026-11-16', '2026-11-16T08:00:00');");
         //the comparison rows: low, middle and high
@@ -524,6 +596,7 @@ internal static class Program
 
     private static void DeleteTestRows(string connectionString)
     {
+        Execute(connectionString, $"DELETE FROM Coverage.Shipment WHERE FromWarehouseId IN (SELECT Id FROM Coverage.Warehouse WHERE Name LIKE N'{_pathsMarker} %'); DELETE FROM Coverage.Warehouse WHERE Name LIKE N'{_pathsMarker} %';");
         Execute(connectionString, $"DELETE FROM Coverage.Store WHERE CountryCode = '{_country}'; DELETE FROM Coverage.Region WHERE CountryCode = '{_country}'; DELETE FROM Coverage.AllTypes WHERE VarCharCol = '{_country}' OR BigIntCol = {_tooLongMarker} OR SysNameCol = N'{_compareMarker}';");
     }
 
