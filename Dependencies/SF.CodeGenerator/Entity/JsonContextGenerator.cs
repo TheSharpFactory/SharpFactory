@@ -52,8 +52,12 @@ public static class JsonContextGenerator
 
         var name = GenerateContextName(model);
         var attributes = new List<string>(collector.Attributes.Count + 1);
+        //the names are the C# names (or Optimize JSON's short names), stated in the context itself (the user, 2026-12-13);
+        //an app that adds the context to its own options (ASP.NET Core) applies its own naming policy, its choice
         if(HasXml(model))
-            attributes.Add($"JsonSourceGenerationOptions(Converters = new[] {{ typeof({_xDocumentConverter}) }})");
+            attributes.Add($"JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified, Converters = new[] {{ typeof({_xDocumentConverter}) }})");
+        else
+            attributes.Add("JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified)");
 
         attributes.AddRange(collector.Attributes);
 
@@ -65,10 +69,11 @@ public static class JsonContextGenerator
             InheritanceModifier = InheritanceModifiers.Sealed,
             BaseClass = "JsonSerializerContext",
             Attributes = attributes,
-            Summary = new List<string>(2)
+            Summary = new List<string>(3)
             {
                 $"System.Text.Json source generation for the classes of {model.Name}, each also as a List.",
                 $"Use it like JsonSerializer.Serialize(value, {name}.Default.{collector.FirstPropertyName}) or add {name}.Default to JsonSerializerOptions.TypeInfoResolverChain.",
+                "Property names are the C# names. Options it is added to apply their own naming policy: ASP.NET Core's are camelCase unless PropertyNamingPolicy is set to null.",
             }
         };
 

@@ -3,6 +3,7 @@ using SF.CodeGeneration;
 using SF.Models;
 using SF.Utils;
 using System.Collections.Generic;
+using System.IO;
 #endregion
 
 namespace SF.Engine;
@@ -180,6 +181,15 @@ public static class GenerationRunner
         log.Info($"Processing Model {m.Name} Project: Repository Interfaces");
         folders.IRepository = tracker.PrepareProject(m.Layers.IRepository.FullProjectName(commonSettings), m.Name);
 
+        var typeScriptFolder = TypeScriptEntityGenerator.GenerateFolderName(commonSettings);
+        if(commonSettings.GenerateTypeScript == YesOrNo.Yes && (hasEntities || hasViews))
+        {
+            log.Info($"Processing Model {m.Name} Folder: TypeScript");
+            folders.TypeScript = tracker.PrepareFolder(typeScriptFolder, m.Name);
+        }
+        else
+            tracker.RememberFolderIfFound(typeScriptFolder);//turned off: Sync deletes the files generated before
+
         log.Info($"Processing Model {m.Name} References: Synchronizing Project References");
         host.PrepareReferences(modelContainer, m);
 
@@ -263,6 +273,14 @@ public static class GenerationRunner
                 CodeGenUtils.ModelProjects.ProcessIRepository(filesInModel, modelContainer, m, ent, schema, iRepositorySubFolder, isView);
                 CodeGenUtils.ModelProjects.ProcessRepository(filesInModel, modelContainer, m, ent, schema, repositorySubFolder, isView);
             }
+
+            if(string.IsNullOrEmpty(folders.TypeScript))
+                continue;
+
+            log.Info($"Processing Model {m.Name} {label} Files: TypeScript For Namespace {schema.Name}");
+            var typeScriptSubFolder = IOUtils.CreateSubFolder(folders.TypeScript, schema.Name);
+            foreach(var ent in entities)
+                CodeGenUtils.ModelProjects.ProcessTypeScriptEntity(filesInModel, commonSettings, m, ent, schema, typeScriptSubFolder, isView);
         }
     }
 
@@ -373,6 +391,7 @@ public static class GenerationRunner
         public string NavPropEnums { get; set; } = "";
         public string Repository { get; set; } = "";
         public string IRepository { get; set; } = "";
+        public string TypeScript { get; set; } = "";
     }
 
     /// <summary>
@@ -392,17 +411,44 @@ public static class GenerationRunner
         public string PrepareProject(string projectName, string subFolder)
         {
             var projectFolder = _host.PrepareProject(projectName);
-            var key = projectName.ToUpper();
-            if(!_result.Projects.ContainsKey(key))
-            {
-                _result.Projects.Add(key, projectName);
-                _result.ProjectFolders.Add(key, projectFolder);
-            }
-
+            Remember(projectName, projectFolder);
             if(string.IsNullOrWhiteSpace(subFolder))
                 return projectFolder;
 
             return IOUtils.CreateSubFolder(projectFolder, subFolder);
+        }
+
+        /// <summary>
+        /// A folder of generated files that is not a project (the TypeScript folder): remembered like a project, so
+        /// Sync counts its files and deletes its stale ones.
+        /// </summary>
+        public string PrepareFolder(string folderName, string subFolder)
+        {
+            var folder = _host.GetFolder(folderName);
+            IOUtils.CreateFolder(folder);//not in a preview
+            Remember(folderName, folder);
+            return IOUtils.CreateSubFolder(folder, subFolder);
+        }
+
+        /// <summary>
+        /// The folder of generated files left from before, when the model generates none now: remembered so Sync
+        /// deletes its stale files.
+        /// </summary>
+        public void RememberFolderIfFound(string folderName)
+        {
+            var folder = _host.GetFolder(folderName);
+            if(Directory.Exists(folder))
+                Remember(folderName, folder);
+        }
+
+        private void Remember(string name, string folder)
+        {
+            var key = name.ToUpper();
+            if(_result.Projects.ContainsKey(key))
+                return;
+
+            _result.Projects.Add(key, name);
+            _result.ProjectFolders.Add(key, folder);
         }
     }
 }

@@ -56,6 +56,14 @@ Current version: see [VERSION](VERSION). History: [RELEASE_NOTES.md](RELEASE_NOT
 
 ---
 
+## High priority
+
+| ID | Area | Item | Status |
+|----|------|------|--------|
+| SF-247 | Database types | **Prepare the code for more database types** (user, 2026-12-13: high priority, before a third database). The SQLite support is modular where it reads (`SF.Sqlite` behind `IModelSource`) and generates (`SF.CodeGenerator/Sqlite`), but the choice is SQLite-or-not in about 23 files, the SQL engine is a copy (Delete and Sequence identical, Function, StoredProc and Update 6 lines apart, Database 246 lines, Insert 92), and the reader copies `ModelUtils`. Rule for every wave: the generated code stays byte-identical for SQL Server and SQLite, the app and the CLI look and behave the same; each wave gets a Sonnet 5.5 review (fact checked) and every suite with the runtime runners. **Wave 0**, safety net: a golden hash list of the SQLite output, as `CoverageGenerated.sha256` is for SQL Server. **Wave 1**, one description per database type (name, engine templates, data client usings and NuGet package, which object types it has, server or file connection) in place of `Common.IsSqlite` and the "SQLite"/"SQL Server" choices (validation, model file check, project file template, sync, CLI output). **Wave 2**, readers by type: the SQL Server reader an `IModelSource` of its own, the dispatcher out of `SF.Sqlite`. **Wave 3**, app and CLI by type: the Database type list from the descriptions, the Connect step's fields by connection kind, the CLI's connection options by type; screens unchanged. **Wave 4**, one shared engine: shared templates with the differences as per-database points, so an engine fix (SF-244) lands once. **Wave 5**, shared reader code in place of the `ModelUtils` copies (the parity test guards it). | Open |
+
+---
+
 ## UI review (2026-11-15)
 
 Three judges graded every screen (round 1: 7.0 of 10), a designer proposed Sync flows, and the user chose "always
@@ -158,6 +166,8 @@ change the generated code.
 
 | ID | Area | Item | Status |
 |----|------|------|--------|
+| SF-249 | Generated code | Generate TypeScript: a `<Root>.TypeScript` folder with an interface per table and view, a mirror of the Entities project; with Optimize JSON also the short-name interface and converters (user, 2026-12-13: no stored procedures; readable plus converter) | Done (unreleased) |
+| SF-248 | Generated code | The generated JSON context states its naming, `PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified` (the C# names), and says that ASP.NET Core applies its own policy (user, 2026-12-13: the option in the context only; the user decides how to make it work in their app) | Done (unreleased) |
 | SF-246 | Generated code | Dictionaries that never change are FrozenDictionary (user, 2026-12-12): RepoLookup's Entities, StoredProcs, Functions and Sequences, EntityInfo.Props, the repositories' navigation property infos; the column walks read Props by key, since a FrozenDictionary's enumeration order is not defined; SQL text unchanged | Done (1.2.3.8) |
 | SF-245 | Command line | A light command line for computers with the .NET SDK (user, 2026-12-12): `sharpfactory-cli-light-<os>` downloads (framework-dependent, about 3 MB instead of 34 MB), `install.sh` / `install.ps1` with `--lightweight`, and `sharpfactory self-update`, which keeps a light copy light; the app's update code reused unchanged | Done (1.2.3.7) |
 | SF-243 | Generated code | Navigation properties: an `Append` after a `Then` was dropped when its number matched the last step of the previous path (numbers of different entities), and appending the same navigation property again threw "already exists" instead of adding a second path below it (found running the docs samples on SQLite, 2026-12-11; an agent hit it in real use). `Append` now reuses a root navigation property that is already there, as `SubNavProp` does one level down; runner tests on SQL Server and SQLite | Done (1.2.3.6) |

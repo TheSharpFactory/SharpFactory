@@ -58,6 +58,14 @@ public static class CodeGenUtils
             if(JsonContextGenerator.HasXml(model))
                 FileWriter(filesInModel, folder, JsonContextGenerator.GenerateXDocumentConverterName() + ".cs", JsonContextGenerator.GenerateXDocumentConverter(commonSettings, model));
         }
+        /// <summary>
+        /// Generate TypeScript: the table's or view's TypeScript file, in its schema's folder of the TypeScript folder.
+        /// </summary>
+        public static void ProcessTypeScriptEntity(List<CodeFile> filesInModel, CommonSettings commonSettings, Model model, Entity entity, Schema schema, string folder, bool isView)
+        {
+            var content = TypeScriptEntityGenerator.Generate(commonSettings, model, entity, schema, isView);
+            FileWriter(filesInModel, folder, TypeScriptEntityGenerator.GenerateFileName(entity), content);
+        }
         public static void ProcessStoredProcEntity(List<CodeFile> filesInModel, CommonSettings commonSettings, Model model, StoredProc proc, Schema schema, string folder)
         {
             if(!(proc.Par?.Count > 0) && proc.En == null)

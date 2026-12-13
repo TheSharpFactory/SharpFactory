@@ -144,6 +144,11 @@ public sealed class CSharpWriterTests
             return _inner.PrepareProject(projectName);
         }
 
+        public string GetFolder(string folderName)
+        {
+            return _inner.GetFolder(folderName);
+        }
+
         public void PrepareReferences(SF.Models.ModelContainer modelContainer, SF.Models.Model model)
         {
             _inner.PrepareReferences(modelContainer, model);

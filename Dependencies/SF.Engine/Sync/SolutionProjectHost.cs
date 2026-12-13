@@ -106,6 +106,11 @@ internal sealed class SolutionProjectHost : IProjectHost
         return folder;
     }
 
+    public string GetFolder(string folderName)
+    {
+        return GetProjectFolder(folderName);
+    }
+
     public void PrepareReferences(ModelContainer modelContainer, Model model)
     {
         foreach(var pair in ProjectReferenceRules.GetReferences(modelContainer, model))

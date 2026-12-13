@@ -176,7 +176,7 @@ public sealed class GeneratedJsonTests
             Assert.Contains("public sealed partial class TestDbJsonContext : JsonSerializerContext", context, StringComparison.Ordinal);
             Assert.Contains("[JsonSerializable(typeof(global::SFTest.Entity.TestDb.Coverage.Region), TypeInfoPropertyName = \"CoverageRegion\")]", context, StringComparison.Ordinal);
             Assert.Contains("[JsonSerializable(typeof(List<global::SFTest.Entity.TestDb.Coverage.Region>), TypeInfoPropertyName = \"ListCoverageRegion\")]", context, StringComparison.Ordinal);
-            Assert.Contains("[JsonSourceGenerationOptions(Converters = new[] { typeof(XDocumentJsonConverter) })]", context, StringComparison.Ordinal);
+            Assert.Contains("[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified, Converters = new[] { typeof(XDocumentJsonConverter) })]", context, StringComparison.Ordinal);
             Assert.True(File.Exists(folder.Combine("gen", "SFTest.Entity", "TestDb", "XDocumentJsonConverter.cs")));
 
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "JsonRunner", "Program.cs.txt"), folder.Combine("Program.cs"));

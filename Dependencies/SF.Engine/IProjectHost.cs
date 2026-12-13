@@ -16,6 +16,12 @@ public interface IProjectHost
     string PrepareProject(string projectName);
 
     /// <summary>
+    /// Where a folder of generated files that is not a project (the TypeScript folder) goes: where a project of that
+    /// name would be. Nothing is created; it gets no project file and is not added to the solution.
+    /// </summary>
+    string GetFolder(string folderName);
+
+    /// <summary>
     /// Makes sure the references between the model's projects and the common projects exist.
     /// </summary>
     void PrepareReferences(ModelContainer modelContainer, Model model);

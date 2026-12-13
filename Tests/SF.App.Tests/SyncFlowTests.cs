@@ -140,6 +140,35 @@ public sealed class SyncFlowTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task TheTypeScriptBoxGivesTheTypeScriptFolder()
+    {
+        using(var app = new AppHarness())
+        {
+            var page = await SyncedNewSolution(app);
+            var settings = app.ViewModel.Document.Container.CommonSettings;
+
+            app.ViewModel.Navigate(app.ViewModel.SettingsPage);
+            app.Pump();
+            var box = app.Find<CheckBox>("GenerateTypeScriptBox");
+            Assert.False(box.IsChecked);
+            box.IsChecked = true;
+            app.Pump();
+            Assert.Equal(YesOrNo.Yes, settings.GenerateTypeScript);
+
+            app.ViewModel.Navigate(page);
+            await page.CheckAsync();
+            await page.SyncCommand.ExecuteAsync(null);
+            app.Pump();
+            Assert.True(page.LastSync.Succeeded, page.LastSync.Text);
+            var region = Path.Combine(app.Folder, "DataAccess", "SFTest.TypeScript", "TestDb", "Coverage", "Region.ts");
+            Assert.Contains("export interface Region {", File.ReadAllText(region), StringComparison.Ordinal);
+
+            await page.CheckAsync();
+            Assert.True(page.Report.IsUpToDate);
+        }
+    }
+
     private static bool IsTheContext(SyncFileChange change)
     {
         return change.RelativePath.EndsWith("TestDbJsonContext.cs", StringComparison.Ordinal);

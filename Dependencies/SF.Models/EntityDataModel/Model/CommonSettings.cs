@@ -14,6 +14,7 @@ public sealed class CommonSettings : ModelBase
     private TargetFrameworks? _targetFramework = null;
     private YesOrNo _enableSystemTextJson = YesOrNo.No;
     private YesOrNo _optimizeJson = YesOrNo.No;
+    private YesOrNo _generateTypeScript = YesOrNo.No;
 
     //its default is Yes (1): No (0) must be written too, or it reads back as Yes
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -136,6 +137,26 @@ public sealed class CommonSettings : ModelBase
         }
     }
 
+    /// <summary>
+    /// Generate TypeScript: a folder beside the projects with a TypeScript interface for each table and view, a mirror of
+    /// the Entities project (with converters from and to Optimize JSON's short names when that is on)
+    /// </summary>
+    public YesOrNo GenerateTypeScript
+    {
+        get
+        {
+            return _generateTypeScript;
+        }
+        set
+        {
+            if(_generateTypeScript != value)
+            {
+                _generateTypeScript = value;
+                OnPropertyChanged(nameof(GenerateTypeScript));
+            }
+        }
+    }
+
     public CommonSettings Clone()
     {
         var result = new CommonSettings
@@ -147,6 +168,7 @@ public sealed class CommonSettings : ModelBase
             TargetFramework = _targetFramework,
             EnableSystemTextJson = _enableSystemTextJson,
             OptimizeJson = _optimizeJson,
+            GenerateTypeScript = _generateTypeScript,
         };
         return result;
     }

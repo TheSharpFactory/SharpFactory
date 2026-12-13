@@ -39,7 +39,10 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             var region = File.ReadAllText(FindFile(folder.Combine("app"), "Region.cs"));
             Assert.Contains("namespace ShopApp.Data.Entities", region, StringComparison.Ordinal);
             Assert.Contains(Environment.NewLine + "  public", region.Replace("\r\n", Environment.NewLine, StringComparison.Ordinal), StringComparison.Ordinal);
-            Assert.NotNull(FindFileContaining(folder.Combine("app"), "JsonSerializerContext"));
+            var context = FindFileContaining(folder.Combine("app"), "JsonSerializerContext");
+            Assert.NotNull(context);
+            //the context states its names: the C# names (a SQLite model has no xml column, so this is its only option)
+            Assert.Contains("[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified)]", File.ReadAllText(context), StringComparison.Ordinal);
 
             var first = RunDotnet(folder.Combine("app"), "build", "-c", "Release");
             Assert.True(first.ExitCode == 0, first.Output);

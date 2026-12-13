@@ -241,9 +241,10 @@ public static class SolutionSync
             return 0;
 
         var count = 0;
-        foreach(var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.TopDirectoryOnly))
+        foreach(var file in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly))
         {
-            if(filesInModel.Contains(file) || !IsSharpFactoryFile(file))
+            //generated files are C# and, in the TypeScript folder, TypeScript; both start with the marker line
+            if(!IsGeneratedKind(file) || filesInModel.Contains(file) || !IsSharpFactoryFile(file))
                 continue;
 
             var change = new SyncFileChange
@@ -266,6 +267,12 @@ public static class SolutionSync
             count += RemoveStaleFilesInFolder(subFolder, filesInModel, solutionFolder, report, preview);
 
         return count;
+    }
+
+    private static bool IsGeneratedKind(string file)
+    {
+        var extension = Path.GetExtension(file);
+        return string.Equals(extension, ".cs", StringComparison.OrdinalIgnoreCase) || string.Equals(extension, ".ts", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

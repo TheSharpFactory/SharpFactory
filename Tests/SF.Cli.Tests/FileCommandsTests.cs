@@ -108,7 +108,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
 
             Assert.Equal(0, result.ExitCode);
             var expected = string.Join(Environment.NewLine, "root namespace: ShopApp", "dependencies folder: Dependencies", "root namespace in project names: yes",
-                "indent: 4", "System.Text.Json: no", "optimize JSON: no", ".NET version: .NET 10") + Environment.NewLine;
+                "indent: 4", "System.Text.Json: no", "optimize JSON: no", "TypeScript: no", ".NET version: .NET 10") + Environment.NewLine;
             Assert.Equal(expected, result.Output);
             Assert.Equal(before, File.ReadAllText(file));
         }
@@ -122,7 +122,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             var file = CreateFile(folder, out _);
 
             var result = Cli.Run(folder, "settings", file, "--root-namespace", "My App", "--dependencies-folder", "Libs", "--indent", "2",
-                "--root-namespace-in-project-names", "no", "--system-text-json", "YES", "--optimize-json", "yes", "--dotnet", "11");
+                "--root-namespace-in-project-names", "no", "--system-text-json", "YES", "--optimize-json", "yes", "--typescript", "yes", "--dotnet", "11");
 
             Assert.Equal(0, result.ExitCode);
             var settings = ModelCommandsTests.Load(file).CommonSettings;
@@ -132,6 +132,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             Assert.Equal(YesOrNo.No, settings.UseRootNSInProjectName);
             Assert.Equal(YesOrNo.Yes, settings.EnableSystemTextJson);
             Assert.Equal(YesOrNo.Yes, settings.OptimizeJson);
+            Assert.Equal(YesOrNo.Yes, settings.GenerateTypeScript);
             Assert.Equal(TargetFrameworks.NET11, settings.TargetFramework);
         }
     }
@@ -140,6 +141,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
     [Theory]
     [InlineData("--system-text-json", "System.Text.Json: yes")]
     [InlineData("--optimize-json", "optimize JSON: yes")]
+    [InlineData("--typescript", "TypeScript: yes")]
     [InlineData("--root-namespace-in-project-names", "root namespace in project names: no")]
     public void EachYesNoOptionSetsItsSetting(string option, string line)
     {
@@ -156,10 +158,12 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             var changed = 0;
             changed += settings.EnableSystemTextJson == YesOrNo.Yes ? 1 : 0;
             changed += settings.OptimizeJson == YesOrNo.Yes ? 1 : 0;
+            changed += settings.GenerateTypeScript == YesOrNo.Yes ? 1 : 0;
             changed += settings.UseRootNSInProjectName == YesOrNo.No ? 1 : 0;
             Assert.Equal(1, changed);
             Assert.Equal(option == "--system-text-json", settings.EnableSystemTextJson == YesOrNo.Yes);
             Assert.Equal(option == "--optimize-json", settings.OptimizeJson == YesOrNo.Yes);
+            Assert.Equal(option == "--typescript", settings.GenerateTypeScript == YesOrNo.Yes);
         }
     }
 

@@ -3,6 +3,27 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### New
+
+- **Generate TypeScript.** A new setting (Settings page, or `sharpfactory settings <file> --typescript yes`) writes a
+  TypeScript folder beside the generated projects, `<Root>.TypeScript/<Model>/<Schema>/`, with an interface for each
+  table and view: a mirror of the Entities project for a front end. The interfaces have the C# names, the names the
+  generated JSON context writes; navigation properties are optional. With Optimize JSON on, each file also has the
+  JSON's own interface with the short names and two converters, `customerFromJson` and `customerToJson`, so front-end
+  code keeps the readable names. The folder has no project file and is not in the solution; Sync deletes its stale
+  generated files and leaves your own. Works for SQL Server and SQLite models.
+
+### Changes
+
+- **The generated JSON context states its property names.** With Enable System.Text.Json on, the context says
+  `PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified`: the JSON names are the C# names (or Optimize JSON's
+  short names). An app that adds the context to its own options keeps its own naming policy: ASP.NET Core writes
+  camelCase unless you set `PropertyNamingPolicy = null` there. Sync your solution to regenerate the context.
+
+---
+
 ## 1.2.3.8 — 2026-12-12
 
 ### Changes

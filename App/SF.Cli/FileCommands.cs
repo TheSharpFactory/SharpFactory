@@ -222,7 +222,7 @@ internal static class FileCommands
     /// </summary>
     public static int Settings(string[] args)
     {
-        var valueOptions = new[] { "--root-namespace", "--dependencies-folder", "--root-namespace-in-project-names", "--indent", "--system-text-json", "--optimize-json", "--dotnet" };
+        var valueOptions = new[] { "--root-namespace", "--dependencies-folder", "--root-namespace-in-project-names", "--indent", "--system-text-json", "--optimize-json", "--typescript", "--dotnet" };
         var parsed = CommandArgs.Parse(args, 1, 1, new[] { Output.JsonFlag }, valueOptions);
         if(parsed.Error != null)
             return Program.ArgumentError(parsed.Error);
@@ -256,6 +256,7 @@ internal static class FileCommands
             text.WriteLine($"indent: {settings.IndentSize}");
             text.WriteLine($"System.Text.Json: {YesNo(settings.EnableSystemTextJson)}");
             text.WriteLine($"optimize JSON: {YesNo(settings.OptimizeJson)}");
+            text.WriteLine($"TypeScript: {YesNo(settings.GenerateTypeScript)}");
             text.WriteLine($".NET version: {ProjectFileTemplate.GetDisplayName(settings.TargetFramework ?? TargetFrameworks.NET10)}");
             if(output.Json != null)
             {
@@ -376,7 +377,7 @@ internal static class FileCommands
             settings.TargetFramework = framework.Value;
         }
 
-        var yesNoOptions = new[] { "--root-namespace-in-project-names", "--system-text-json", "--optimize-json" };
+        var yesNoOptions = new[] { "--root-namespace-in-project-names", "--system-text-json", "--optimize-json", "--typescript" };
         foreach(var option in yesNoOptions)
         {
             var text = parsed.Value(option);
@@ -402,6 +403,9 @@ internal static class FileCommands
                 break;
             case "--system-text-json":
                 settings.EnableSystemTextJson = value;
+                break;
+            case "--typescript":
+                settings.GenerateTypeScript = value;
                 break;
             default:
                 settings.OptimizeJson = value;

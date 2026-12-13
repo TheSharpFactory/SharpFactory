@@ -221,6 +221,22 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         }
     }
 
+    public bool GenerateTypeScript
+    {
+        get
+        {
+            return Settings != null && Settings.GenerateTypeScript == YesOrNo.Yes;
+        }
+        set
+        {
+            if(Settings == null)
+                return;
+
+            Settings.GenerateTypeScript = value ? YesOrNo.Yes : YesOrNo.No;
+            OnPropertyChanged();
+        }
+    }
+
     public override void OnShown()
     {
         Rebuild();
@@ -254,6 +270,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         OnPropertyChanged(nameof(UseRootNamespaceInProjectName));
         OnPropertyChanged(nameof(EnableSystemTextJson));
         OnPropertyChanged(nameof(OptimizeJson));
+        OnPropertyChanged(nameof(GenerateTypeScript));
     }
 
     partial void OnIndentSizeTextChanged(string value)

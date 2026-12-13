@@ -45,6 +45,14 @@
                          Text="Short JSON names (A, B, C...) for every property. The model file keeps them, so a property's name never changes." />
             </StackPanel>
           </StackPanel>
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="TypeScript" />
+            <StackPanel>
+              <CheckBox Name="GenerateTypeScriptBox" IsChecked="{Binding GenerateTypeScript}" Content="Generate TypeScript" />
+              <TextBlock Classes="subtle" FontSize="12" Margin="28,0,0,0" TextWrapping="Wrap"
+                         Text="A TypeScript folder beside the projects: an interface for each table and view, with the C# names. With Optimize JSON, converters to and from the short names." />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
 

@@ -70,6 +70,7 @@ internal sealed class JsonOutput : IDisposable
         Writer.WriteNumber("indent", settings.IndentSize);
         Writer.WriteBoolean("systemTextJson", settings.EnableSystemTextJson == YesOrNo.Yes);
         Writer.WriteBoolean("optimizeJson", settings.OptimizeJson == YesOrNo.Yes);
+        Writer.WriteBoolean("typescript", settings.GenerateTypeScript == YesOrNo.Yes);
         Writer.WriteString("dotnet", (settings.TargetFramework ?? TargetFrameworks.NET10) == TargetFrameworks.NET11 ? "11" : "10");
         Writer.WriteEndObject();
     }

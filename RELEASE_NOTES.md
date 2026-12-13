@@ -5,6 +5,60 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Generate TypeScript (SF-249)
+
+Changes
+- New setting `CommonSettings.GenerateTypeScript` (default No, not written to the model file while No; copied by
+  `Clone`). On, generation writes `TypeScriptEntityGenerator` output for every table and view (not stored procedures:
+  the user, 2026-12-13) into `<folder>/<Model>/<Schema>/<Entity>.ts`, the folder named like a project
+  (`<Root>.TypeScript`, or `TypeScript` without the root namespace in project names) and placed where a project would
+  go (`IProjectHost.GetFolder`: no project file, not in the solution).
+- Each file starts with the `/*SFF*/` marker and has `export interface <Entity>` with the C# property names in C#
+  order. Column types are what System.Text.Json writes: numbers `number`, `bool` `boolean`, strings, dates, times,
+  Guids, byte arrays (base64) and xml `string`, spatial `unknown`; nullable columns `| null`. Navigation properties
+  are optional (`City?: City | null`, `Orders?: Order[] | null`), with `import type` from the related file
+  (`./X`, or `../<Schema>/X` aliased as `<Schema>X` when the name is taken).
+- Optimize JSON on (the user, 2026-12-13: readable plus converter): the file also has `<Entity>Json` with the short
+  names and `<entity>FromJson` / `<entity>ToJson`, navigation properties converted through the related file's
+  converters.
+- Sync: the folder is registered like a project, so its file count shows and its stale generated files (`.cs` or
+  `.ts` with the marker; `RemoveStaleFilesInFolder` now looks at both) are deleted; files without the marker stay.
+  With the setting off, an existing folder is still swept, so the generated files go at the next Sync.
+- Settings page: "Generate TypeScript" box under a TypeScript heading. CLI: `settings --typescript yes|no`, shown in
+  the text and in `--json` as `typescript`.
+
+Tests
+- `GeneratedTypeScriptTests` (SF.Tests, 7): off by default with nothing written and nothing in the model file; one
+  file per table and view in the schema folder, none for stored procedures; the interface mirrors the entity (names,
+  order, type map, self-reference without import); Optimize JSON's interface and converters; the folder name without
+  the root namespace; a SQLite model gets the same files; Sync writes no project, deletes a stale generated file,
+  keeps the user's, and removes the generated files once the setting is off.
+- `SyncFlowTests.TheTypeScriptBoxGivesTheTypeScriptFolder` (SF.App.Tests): the box sets the setting and Sync writes
+  the folder. `FileCommandsTests` and `JsonAndHelpTests` (SF.Cli.Tests): `--typescript` sets only its setting, shows
+  in the text and the JSON.
+
+### The JSON context states its naming (SF-248)
+
+Changes
+- `JsonContextGenerator`: the context always has `[JsonSourceGenerationOptions(PropertyNamingPolicy =
+  JsonKnownNamingPolicy.Unspecified)]` (with the XDocument converter when the model has xml columns), and its summary
+  says that options it is added to apply their own naming policy, ASP.NET Core's being camelCase unless
+  `PropertyNamingPolicy` is null (the user, 2026-12-13: the option in the context only; the user of the generated
+  code decides how their app uses it). The names written by the context itself do not change: no policy was the
+  default before too.
+- Why only the context: in an ASP.NET Core 10 app built on the generated SQLite sample, with the context added through
+  `ConfigureHttpJsonOptions` and `AddJsonOptions`, a minimal API and an MVC controller both wrote camelCase, and
+  stayed camelCase when the context was given an explicit snake_case policy (only `AppDbJsonContext.Default...` used
+  it); `[JsonPropertyName]` on the entities (Optimize JSON) was the only thing that set the names in all three.
+
+Tests
+- `GeneratedJsonTests`: the context with an xml column has both options; the generated round-trip program still
+  passes. `EndToEndTests` (SF.Cli.Tests): a SQLite model's context (no xml column) states the naming and builds.
+
+---
+
 ## 1.2.3.8 — 2026-12-12
 
 ### Frozen lookups in the generated code (SF-246)

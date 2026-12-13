@@ -423,6 +423,12 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             {
                 Assert.False(json.RootElement.GetProperty("settings").GetProperty("systemTextJson").GetBoolean());
                 Assert.True(json.RootElement.GetProperty("settings").GetProperty("optimizeJson").GetBoolean());
+                Assert.False(json.RootElement.GetProperty("settings").GetProperty("typescript").GetBoolean());
+            }
+
+            using(var json = RunJson(folder, "settings", file, "--typescript", "yes", "--json"))
+            {
+                Assert.True(json.RootElement.GetProperty("settings").GetProperty("typescript").GetBoolean());
             }
         }
     }

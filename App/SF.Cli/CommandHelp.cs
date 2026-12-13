@@ -113,12 +113,13 @@ internal sealed class CommandHelp
             new CommandHelp
             {
                 Name = "settings",
-                Synopsis = "sharpfactory settings <model.edmj> [settings] [--system-text-json yes|no] [--optimize-json yes|no] [--dotnet 10|11] [--json]",
+                Synopsis = "sharpfactory settings <model.edmj> [settings] [--system-text-json yes|no] [--optimize-json yes|no] [--typescript yes|no] [--dotnet 10|11] [--json]",
                 Summary = "Shows the settings every model shares; options set them and save the file.",
                 Details = Join(_settings, new[]
                 {
                     "  --system-text-json yes|no                    a System.Text.Json source generation context per database (no)",
                     "  --optimize-json yes|no                       short JSON property names, kept in the model file (no)",
+                    "  --typescript yes|no                          a TypeScript folder: an interface per table and view (no)",
                     "  --dotnet 10|11                               the .NET version of the generated projects (10)",
                 }, _json, new[] { "Nothing is saved when a value is wrong." }),
             },
