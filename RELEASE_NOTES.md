@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.1 — 2026-12-13
 
 ### A new model file needs a root namespace (SF-251)
 
