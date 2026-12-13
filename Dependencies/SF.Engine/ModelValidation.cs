@@ -15,6 +15,7 @@ namespace SF.Engine;
 public static class ModelValidation
 {
     public const string ModelNameRequired = "Model name is required.";
+    public const string RootNamespaceRequired = "Root namespace is required: every generated namespace starts with it.";
     public const string ModelNameExists = "A model with this name already exists. Choose a different name.";
     public const string ModelNameIsRootNamespace = "The model name cannot be the same as the root namespace.";
     public const string ServerRequired = "Database server is required.";

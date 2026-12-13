@@ -28,6 +28,7 @@ public sealed class SqliteWizardScreenTests
             //the Connect step of a new model file, in SQL Server mode
             await app.ViewModel.NewCommand.ExecuteAsync(null);
             var wizard = Assert.IsType<AddModelWizardViewModel>(app.ViewModel.Overlay);
+            wizard.RootNamespace = "MyApp";
             await wizard.NextCommand.ExecuteAsync(null);
             app.Pump();
 

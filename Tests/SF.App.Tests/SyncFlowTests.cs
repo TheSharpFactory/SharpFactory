@@ -122,7 +122,7 @@ public sealed class SyncFlowTests
             await page.CheckAsync();
             Assert.True(document.IsDirty);
             Assert.True(page.CanSync);
-            var contextFile = Path.Combine(app.Folder, "DataAccess", "SFTest.Entity", "TestDb", "TestDbJsonContext.cs");
+            var contextFile = Path.Combine(app.Folder, "DataAccess", "SFTest.Entity", "TestDb", "JsonContext", "TestDbJsonContext.cs");
             Assert.Contains(page.Report.FileChanges, IsTheContext);
 
             //Sync writes them; the next check has nothing to do, and gives no names again

@@ -157,6 +157,40 @@ public sealed class GeneratedJsonTests
         }
     }
 
+    //the context and the converter are in the database folder's JsonContext folder: a Sync of a solution that has them in
+    //the database folder (before 1.2.4.1) writes them there and deletes the old files
+    [Fact]
+    public void SyncWritesTheContextInTheJsonContextFolderAndDeletesTheOldFiles()
+    {
+        using(var folder = new TestFolder())
+        {
+            var solution = folder.Combine("App.slnx");
+            var container = Fixtures.LoadCoverage();
+            container.CommonSettings.EnableSystemTextJson = YesOrNo.Yes;
+            Assert.True(SolutionSync.Run(new SyncRequest { ModelContainer = container, SolutionPath = solution }, NullProgressLog.Instance).Success);
+
+            var databaseFolder = folder.Combine("DataAccess", "SFTest.Entity", "TestDb");
+            var context = Path.Combine(databaseFolder, "JsonContext", "TestDbJsonContext.cs");
+            var converter = Path.Combine(databaseFolder, "JsonContext", "XDocumentJsonConverter.cs");
+            Assert.True(File.Exists(context));
+            Assert.True(File.Exists(converter));
+
+            //as an older version left them
+            var oldContext = Path.Combine(databaseFolder, "TestDbJsonContext.cs");
+            var oldConverter = Path.Combine(databaseFolder, "XDocumentJsonConverter.cs");
+            File.Copy(context, oldContext);
+            File.Copy(converter, oldConverter);
+
+            var report = SolutionSync.Run(new SyncRequest { ModelContainer = container, SolutionPath = solution }, NullProgressLog.Instance);
+            Assert.True(report.Success, report.ErrorMessage);
+            Assert.Equal(2, report.CountFiles(SyncFileChangeKind.Deleted));
+            Assert.False(File.Exists(oldContext));
+            Assert.False(File.Exists(oldConverter));
+            Assert.True(File.Exists(context));
+            Assert.True(File.Exists(converter));
+        }
+    }
+
     /// <summary>
     /// Compiles the Entities project generated with both settings on, with a small program (Fixtures/JsonRunner),
     /// and runs it: short names, a round trip with a navigation property, a list and an xml column, all through the
@@ -172,12 +206,12 @@ public sealed class GeneratedJsonTests
         using(var folder = new TestFolder())
         {
             GenerationRunner.Run(container, new FolderProjectHost(folder.Combine("gen")), NullProgressLog.Instance);
-            var context = File.ReadAllText(folder.Combine("gen", "SFTest.Entity", "TestDb", "TestDbJsonContext.cs"));
+            var context = File.ReadAllText(folder.Combine("gen", "SFTest.Entity", "TestDb", "JsonContext", "TestDbJsonContext.cs"));
             Assert.Contains("public sealed partial class TestDbJsonContext : JsonSerializerContext", context, StringComparison.Ordinal);
             Assert.Contains("[JsonSerializable(typeof(global::SFTest.Entity.TestDb.Coverage.Region), TypeInfoPropertyName = \"CoverageRegion\")]", context, StringComparison.Ordinal);
             Assert.Contains("[JsonSerializable(typeof(List<global::SFTest.Entity.TestDb.Coverage.Region>), TypeInfoPropertyName = \"ListCoverageRegion\")]", context, StringComparison.Ordinal);
             Assert.Contains("[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified, Converters = new[] { typeof(XDocumentJsonConverter) })]", context, StringComparison.Ordinal);
-            Assert.True(File.Exists(folder.Combine("gen", "SFTest.Entity", "TestDb", "XDocumentJsonConverter.cs")));
+            Assert.True(File.Exists(folder.Combine("gen", "SFTest.Entity", "TestDb", "JsonContext", "XDocumentJsonConverter.cs")));
 
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "JsonRunner", "Program.cs.txt"), folder.Combine("Program.cs"));
             File.WriteAllText(folder.Combine("JsonRunner.csproj"), ComposeRunnerProject());

@@ -32,7 +32,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             var database = Cli.CreateSqlite(folder, "shop.db", _script);
             var file = folder.Combine("shop.edmj");
 
-            var result = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--objects", "Main.Region", "--json");
+            var result = Cli.Run(folder, "new", file, "Shop", "--root-namespace", "ShopApp", "--sqlite", database, "--objects", "Main.Region", "--json");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Contains("Reading SQLite file", result.Error, StringComparison.Ordinal);
@@ -304,7 +304,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             var database = Cli.CreateSqlite(folder, "Jos\u00e9/caf\u00e9.db", _script + "CREATE TABLE \"Caf\u00e9\" (Id INTEGER PRIMARY KEY);");
             var file = folder.Combine("Jos\u00e9", "shop.edmj");
 
-            var created = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--objects", "Main.Region", "--json");
+            var created = Cli.Run(folder, "new", file, "Shop", "--root-namespace", "ShopApp", "--sqlite", database, "--objects", "Main.Region", "--json");
             var objects = Cli.Run(folder, "objects", "--sqlite", database, "--json");
 
             Assert.Equal(0, created.ExitCode);

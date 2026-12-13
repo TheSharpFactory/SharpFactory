@@ -402,6 +402,9 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
     private string _indentSizeError;
 
     [ObservableProperty]
+    private string _rootNamespaceError;
+
+    [ObservableProperty]
     private string _modelNameError;
 
     [ObservableProperty]
@@ -552,6 +555,11 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
     partial void OnIndentSizeChanged(string value)
     {
         IndentSizeError = null;
+    }
+
+    partial void OnRootNamespaceChanged(string value)
+    {
+        RootNamespaceError = null;
     }
 
     partial void OnModelNameChanged(string value)
@@ -778,7 +786,14 @@ internal sealed partial class AddModelWizardViewModel : ModelWizardViewModel
             return;
         }
 
+        //every generated namespace starts with it: without one the generated code would not compile
         RootNamespace = ModelValidation.CleanName(RootNamespace);
+        if(string.IsNullOrEmpty(RootNamespace))
+        {
+            RootNamespaceError = ModelValidation.RootNamespaceRequired;
+            return;
+        }
+
         DependenciesFolder = ModelValidation.CleanName(DependenciesFolder);
         Step = WizardStep.Connection;
     }

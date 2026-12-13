@@ -57,7 +57,7 @@ public sealed class SqlServerCommandsTests
         using(var folder = new TestFolder())
         {
             var file = folder.Combine("docs.edmj");
-            var args = AddLogin(setting, "new", file, "Docs", "--server", setting.Server, "--database", setting.Database, "--objects", "Coverage.Employee,coverage.categories");
+            var args = AddLogin(setting, "new", file, "Docs", "--root-namespace", "ShopApp", "--server", setting.Server, "--database", setting.Database, "--objects", "Coverage.Employee,coverage.categories");
 
             var result = Cli.RunWithPassword(folder, setting.Password, args);
 
@@ -78,7 +78,7 @@ public sealed class SqlServerCommandsTests
         using(var folder = new TestFolder())
         {
             var file = folder.Combine("docs.edmj");
-            var args = AddLogin(setting, "new", file, "Docs", "--server", setting.Server, "--database", setting.Database, "--objects", "Coverage.GetEmployees,Coverage.FullName,Coverage.InvoiceNumber");
+            var args = AddLogin(setting, "new", file, "Docs", "--root-namespace", "ShopApp", "--server", setting.Server, "--database", setting.Database, "--objects", "Coverage.GetEmployees,Coverage.FullName,Coverage.InvoiceNumber");
             var created = Cli.RunWithPassword(folder, setting.Password, args);
             Assert.True(created.ExitCode == 0, created.Error);
 

@@ -166,7 +166,7 @@ The downloads are also on the release page (`sharpfactory-cli-<os>`, `sharpfacto
 `sharpfactory self-update` installs the next release of the same kind: a light copy stays light.
 
 ```
-sharpfactory new <model.edmj> <model name> <connection> <objects> [settings]
+sharpfactory new <model.edmj> <model name> <connection> <objects> --root-namespace <name> [settings]
 sharpfactory add <model.edmj> <model name> <connection> <objects>
 sharpfactory remove <model.edmj> <model name>
 sharpfactory databases --server <name> [--user <login>]

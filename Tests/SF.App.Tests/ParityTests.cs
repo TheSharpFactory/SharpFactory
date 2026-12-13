@@ -189,8 +189,16 @@ public sealed class ParityTests
             Assert.Equal(ModelValidation.IndentSizeInvalid, wizard.IndentSizeError);
             Assert.Null(wizard.Error);
 
+            //every generated namespace starts with the root namespace: the step does not go on without one
             wizard.IndentSize = "4";
+            wizard.RootNamespace = "  ";
+            await wizard.NextCommand.ExecuteAsync(null);
+            Assert.True(wizard.IsSettingsStep);
+            Assert.Equal(ModelValidation.RootNamespaceRequired, wizard.RootNamespaceError);
+            app.Screenshot("10b-new-settings-root-required");
+
             wizard.RootNamespace = " My Root ";
+            Assert.Null(wizard.RootNamespaceError);
             wizard.DependenciesFolder = " Data Access ";
             await wizard.NextCommand.ExecuteAsync(null);
             app.Pump();

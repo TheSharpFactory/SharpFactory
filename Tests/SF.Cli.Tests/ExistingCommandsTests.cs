@@ -211,7 +211,7 @@ CREATE TABLE Other (Id INTEGER PRIMARY KEY);
         using(var folder = new TestFolder())
         {
             var file = folder.Combine("srv.edmj");
-            var args = new[] { "new", file, "Shop", "--server", " ", "--database", "Shop", "--user", "sa", "--all" };
+            var args = new[] { "new", file, "Shop", "--root-namespace", "ShopApp", "--server", " ", "--database", "Shop", "--user", "sa", "--all" };
 
             var without = Cli.Run(folder, args);
             var with = Cli.RunWithPassword(folder, "secret", args);

@@ -37,7 +37,9 @@
             <Grid ColumnDefinitions="*,24,*">
               <StackPanel>
                 <TextBlock Classes="label" Text="Root namespace" />
-                <TextBox Name="NewRootNamespace" Text="{Binding RootNamespace}" PlaceholderText="For example Contoso.Data" />
+                <TextBox Name="NewRootNamespace" Text="{Binding RootNamespace}" PlaceholderText="For example Contoso.Data"
+                         Classes.invalid="{Binding RootNamespaceError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="fieldError" Text="{Binding RootNamespaceError}" TextWrapping="Wrap" IsVisible="{Binding RootNamespaceError, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Classes="label" Text="Dependencies folder" />

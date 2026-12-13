@@ -64,13 +64,36 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var database = Cli.CreateSqlite(folder, "shop.db", _script);
             var file = folder.Combine("shop.edmj");
 
-            Assert.Equal(0, Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all").ExitCode);
+            Assert.Equal(0, Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all", "--root-namespace", "ShopApp").ExitCode);
 
             var settings = Load(file).CommonSettings;
-            Assert.True(string.IsNullOrEmpty(settings.RootNamespace));
+            Assert.Equal("ShopApp", settings.RootNamespace);
             Assert.Equal("Dependencies", settings.DependenciesFolder);
             Assert.Equal(4, settings.IndentSize);
             Assert.Equal(YesOrNo.Yes, settings.UseRootNSInProjectName);
+        }
+    }
+
+    //every generated namespace starts with the root namespace: without one the generated code would not compile
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void NewWithoutARootNamespaceSaysItIsMissingAndWritesNothing(string root)
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "shop.db", _script);
+            var file = folder.Combine("shop.edmj");
+            var args = root == null
+                ? new[] { "new", file, "Shop", "--sqlite", database, "--all" }
+                : new[] { "new", file, "Shop", "--sqlite", database, "--all", "--root-namespace", root };
+
+            var result = Cli.Run(folder, args);
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Contains("Missing root namespace (the default namespace of the generated code): add --root-namespace <name>", result.Error, StringComparison.Ordinal);
+            Assert.False(File.Exists(file));
         }
     }
 
@@ -83,7 +106,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var file = folder.Combine("shop.edmj");
             File.WriteAllText(file, "keep");
 
-            var result = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all");
+            var result = Cli.Run(folder, "new", file, "Shop", "--root-namespace", "ShopApp", "--sqlite", database, "--all");
 
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("already exists", result.Error, StringComparison.Ordinal);
@@ -115,7 +138,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var database = Cli.CreateSqlite(folder, "shop.db", _script);
             var file = folder.Combine("shop.edmj");
 
-            var result = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all", "--indent", "0");
+            var result = Cli.Run(folder, "new", file, "Shop", "--root-namespace", "ShopApp", "--sqlite", database, "--all", "--indent", "0");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Contains(ModelValidation.IndentSizeInvalid, result.Error, StringComparison.Ordinal);
@@ -165,7 +188,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
             var file = folder.Combine("odd.edmj");
 
-            var result = Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.good,main.odd,main.café", "--json");
+            var result = Cli.Run(folder, "new", file, "Odd", "--root-namespace", "ShopApp", "--sqlite", database, "--objects", "main.good,main.odd,main.café", "--json");
 
             Assert.True(result.ExitCode == 0, result.Error);
             using(var json = JsonDocument.Parse(result.Output))
@@ -192,7 +215,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
             var file = folder.Combine("odd.edmj");
 
-            var result = Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.odd");
+            var result = Cli.Run(folder, "new", file, "Odd", "--root-namespace", "ShopApp", "--sqlite", database, "--objects", "main.odd");
 
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("not supported: Tables: Main.Odd (", result.Error, StringComparison.Ordinal);
@@ -209,7 +232,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
             var database = Cli.CreateSqlite(folder, "cafe.db", "CREATE TABLE \"Café\" (Id INTEGER PRIMARY KEY);");
             var file = folder.Combine("cafe.edmj");
 
-            var result = Cli.Run(folder, "new", file, "Cafe", "--sqlite", database, "--all");
+            var result = Cli.Run(folder, "new", file, "Cafe", "--root-namespace", "ShopApp", "--sqlite", database, "--all");
 
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("not supported: Tables: Main.Café (", result.Error, StringComparison.Ordinal);
@@ -226,7 +249,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
         {
             var database = Cli.CreateSqlite(folder, "strict.db", "CREATE TABLE Keep (Id INTEGER PRIMARY KEY); CREATE TABLE St (Id INTEGER PRIMARY KEY) STRICT;");
             var file = folder.Combine("strict.edmj");
-            Assert.Equal(0, Cli.Run(folder, "new", file, "Strict", "--sqlite", database, "--all").ExitCode);
+            Assert.Equal(0, Cli.Run(folder, "new", file, "Strict", "--root-namespace", "ShopApp", "--sqlite", database, "--all").ExitCode);
             ExistingCommandsTests.RunSql(database, "ALTER TABLE St ADD COLUMN x ANY;");
 
             var result = Cli.Run(folder, "update", file, "--check", "--add", "main.st", "--json");
@@ -247,7 +270,7 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
         {
             var database = Cli.CreateSqlite(folder, "odd.db", _unsupportedScript);
             var file = folder.Combine("odd.edmj");
-            Assert.Equal(0, Cli.Run(folder, "new", file, "Odd", "--sqlite", database, "--objects", "main.good").ExitCode);
+            Assert.Equal(0, Cli.Run(folder, "new", file, "Odd", "--root-namespace", "ShopApp", "--sqlite", database, "--objects", "main.good").ExitCode);
             var before = File.ReadAllText(file);
 
             var result = Cli.Run(folder, "update", file, "--add", "main.odd,main.café", "--json");

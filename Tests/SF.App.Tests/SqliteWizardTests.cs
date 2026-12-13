@@ -583,6 +583,7 @@ public sealed class SqliteWizardTests
     {
         await app.ViewModel.NewCommand.ExecuteAsync(null);
         var wizard = Assert.IsType<AddModelWizardViewModel>(app.ViewModel.Overlay);
+        wizard.RootNamespace = "MyApp";
         await wizard.NextCommand.ExecuteAsync(null);
         app.Pump();
         Assert.True(wizard.IsConnectionStep);

@@ -27,6 +27,8 @@ internal static class ModelCommands
 
     internal static readonly string[] ConnectionOptions = { "--sqlite", "--server", "--database", "--user" };
 
+    public const string MissingRootNamespace = "Missing root namespace (the default namespace of the generated code): add --root-namespace <name>, for example --root-namespace ShopApp.";
+
     /// <summary>
     /// sharpfactory new &lt;model.edmj&gt; &lt;model name&gt; &lt;connection&gt; &lt;objects&gt; [settings]: a new model file with its
     /// first model, as the app's New does.
@@ -52,7 +54,12 @@ internal static class ModelCommands
         if(!ReadYesNo(parsed, "--root-namespace-in-project-names", true, out var useRootNamespace))
             return Program.ArgumentError("--root-namespace-in-project-names takes yes or no.");
 
-        var container = ModelBuilder.CreateContainer(parsed.Value("--root-namespace") ?? "", parsed.Value("--dependencies-folder") ?? "Dependencies", indent, useRootNamespace);
+        //every generated namespace starts with it (the app's New asks for it too)
+        var rootNamespace = ModelValidation.CleanName(parsed.Value("--root-namespace"));
+        if(string.IsNullOrEmpty(rootNamespace))
+            return Program.ArgumentError(MissingRootNamespace);
+
+        var container = ModelBuilder.CreateContainer(rootNamespace, parsed.Value("--dependencies-folder") ?? "Dependencies", indent, useRootNamespace);
         return AddModel(container, modelFile, parsed);
     }
 

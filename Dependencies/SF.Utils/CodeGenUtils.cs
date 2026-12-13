@@ -46,7 +46,7 @@ public static class CodeGenUtils
         }
         /// <summary>
         /// Enable System.Text.Json: the database's context (and the XDocument converter when it has xml columns), in the
-        /// database folder of the Entities project.
+        /// JsonContext folder of the database's folder of the Entities project (the namespace stays the database's).
         /// </summary>
         public static void ProcessJsonContext(List<CodeFile> filesInModel, CommonSettings commonSettings, Model model, string folder)
         {
@@ -54,9 +54,10 @@ public static class CodeGenUtils
             if(string.IsNullOrEmpty(content))
                 return;
 
-            FileWriter(filesInModel, folder, JsonContextGenerator.GenerateContextName(model) + ".cs", content);
+            var contextFolder = IOUtils.CreateSubFolder(folder, "JsonContext");
+            FileWriter(filesInModel, contextFolder, JsonContextGenerator.GenerateContextName(model) + ".cs", content);
             if(JsonContextGenerator.HasXml(model))
-                FileWriter(filesInModel, folder, JsonContextGenerator.GenerateXDocumentConverterName() + ".cs", JsonContextGenerator.GenerateXDocumentConverter(commonSettings, model));
+                FileWriter(filesInModel, contextFolder, JsonContextGenerator.GenerateXDocumentConverterName() + ".cs", JsonContextGenerator.GenerateXDocumentConverter(commonSettings, model));
         }
         /// <summary>
         /// Generate TypeScript: the table's or view's TypeScript file, in its schema's folder of the TypeScript folder.

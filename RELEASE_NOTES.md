@@ -5,6 +5,52 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### A new model file needs a root namespace (SF-251)
+
+Changes
+- `sharpfactory new` without `--root-namespace` (or with an empty one) saved a model file with an empty root
+  namespace; Sync then wrote `using .Query;` and `namespace .Repository.Common;` into the SQL engine files and the
+  Repository project did not compile (16 CS1001). The user, 2026-12-13: new should fail without a namespace and tell
+  the agent it is missing. `ModelCommands.New` now exits with 2 before anything is read or written, with
+  `ModelCommands.MissingRootNamespace`: "Missing root namespace (the default namespace of the generated code): add
+  --root-namespace <name>, for example --root-namespace ShopApp." `settings --root-namespace " "` gives the same error
+  and saves nothing.
+- `help new` and the README synopsis show `--root-namespace <name>` as required.
+- The app's New wizard (the user: the app too): Common settings does not go on to Connect with an empty or blank root
+  namespace; the field shows `ModelValidation.RootNamespaceRequired` ("Root namespace is required: every generated
+  namespace starts with it.") until it is changed (`AddModelWizardViewModel.RootNamespaceError`, `AddModelWizard.axaml`).
+
+Tests
+- `ModelCommandsTests.NewWithoutARootNamespaceSaysItIsMissingAndWritesNothing` (no option, empty, blank);
+  `NewWithoutSettingsUsesTheWizardsDefaults` now passes a root namespace and checks the other defaults;
+  `FileCommandsTests.SettingsWithAWrongValueSavesNothing` with a blank root namespace. The other CLI tests that ran
+  `new` without one pass `--root-namespace ShopApp`.
+- `ParityTests.C1_C4_NewFileStartsWithCommonSettingsAndValidatesThem`: a blank root namespace keeps the wizard on
+  Common settings with the error, typing clears it (screenshot `10b-new-settings-root-required`). The SQLite wizard
+  tests fill in a root namespace before Connect.
+
+### The JSON context in a JsonContext folder (SF-252)
+
+Changes
+- `CodeGenUtils.ProcessJsonContext` writes the context and the XDocument converter to
+  `<Entity project>/<Database>/JsonContext/` instead of `<Entity project>/<Database>/` (the user, 2026-12-13). The
+  namespace stays the database's (`<Root>.Entity.<Database>`), like the files in the PropertyEnums and StoredProcs
+  folders, so code that uses the context does not change. The types in it keep their `global::` names (the user: leave
+  the safest; a schema named like the root namespace's first part would otherwise hide it).
+- Sync deletes the old files (they start with the marker) and writes the new ones.
+
+Tests
+- `GeneratedJsonTests.SyncWritesTheContextInTheJsonContextFolderAndDeletesTheOldFiles`: a Sync of a solution that has
+  the context and converter in the database folder deletes both (2 deleted) and keeps the ones in JsonContext. The
+  paths in `GeneratedJsonTests` and `SyncFlowTests` follow the folder; the generated round-trip program still builds
+  and passes.
+- The Coverage model with Enable System.Text.Json synced into a solution: the two files in `TestDb/JsonContext`, build
+  0 errors.
+
+---
+
 ## 1.2.4.0 — 2026-12-13
 
 ### Spatial columns get their package (SF-250)

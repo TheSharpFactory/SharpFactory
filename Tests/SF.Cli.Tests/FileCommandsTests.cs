@@ -173,6 +173,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
     [InlineData("--dotnet", "9")]
     [InlineData("--optimize-json", "maybe")]
     [InlineData("--dependencies-folder", " ")]
+    [InlineData("--root-namespace", " ")]
     public void SettingsWithAWrongValueSavesNothing(string option, string value)
     {
         using(var folder = new TestFolder())

@@ -58,10 +58,11 @@ internal sealed class CommandHelp
             new CommandHelp
             {
                 Name = "new",
-                Synopsis = "sharpfactory new <model.edmj> <model name> <connection> <objects> [settings] [--json]",
+                Synopsis = "sharpfactory new <model.edmj> <model name> <connection> <objects> --root-namespace <name> [settings] [--json]",
                 Summary = "Creates a model file with its first model (the app's New).",
                 Details = Join(_connection, _objects, _settings, _json, new[]
                 {
+                    "--root-namespace is required: every generated namespace starts with it.",
                     "The file must not exist; its folder is created when missing. Nothing is written when a check fails.",
                     "Example: sharpfactory new shop.edmj Shop --sqlite shop.db --all --root-namespace ShopApp",
                 }),

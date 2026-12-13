@@ -338,6 +338,9 @@ internal static class FileCommands
         if(parsed.HasValue("--root-namespace"))
         {
             var root = ModelValidation.CleanName(parsed.Value("--root-namespace"));
+            if(string.IsNullOrEmpty(root))
+                return Program.ArgumentError(ModelCommands.MissingRootNamespace);
+
             foreach(var model in container.Models)
             {
                 if(string.CompareOrdinal(model.Name, root) == 0)

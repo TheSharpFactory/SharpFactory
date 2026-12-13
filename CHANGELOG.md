@@ -3,6 +3,20 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **A new model file needs a root namespace.** Without one the model file got an empty root namespace and the
+  generated code did not compile. `sharpfactory new` now stops, writes nothing and says "Missing root namespace (the
+  default namespace of the generated code): add --root-namespace <name>"; `settings --root-namespace` also refuses an
+  empty name. The app's New wizard does not leave Common settings until the root namespace is filled in.
+- **The JSON context has its own folder.** With Enable System.Text.Json on, the context (`AppDbJsonContext.cs`) and
+  the XDocument converter are written to a `JsonContext` folder inside the database's folder of the Entity project.
+  Their namespace does not change. The next Sync writes them there and deletes the copies in the old place.
+
+---
+
 ## 1.2.4.0 — 2026-12-13
 
 ### Fixes
