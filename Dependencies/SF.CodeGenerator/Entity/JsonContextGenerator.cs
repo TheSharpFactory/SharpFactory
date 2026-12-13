@@ -37,14 +37,14 @@ public static class JsonContextGenerator
     public static bool HasXml(Model model)
     {
         var finder = new XmlFinder();
-        new ClassWalker(model).Walk(finder);
+        new EntityClassWalker(model).Walk(finder);
         return finder.Found;
     }
 
     public static string Generate(CommonSettings commonSettings, Model model)
     {
         var collector = new ClassCollector(commonSettings, model);
-        new ClassWalker(model).Walk(collector);
+        new EntityClassWalker(model).Walk(collector);
         if(collector.Attributes.Count == 0)
             return string.Empty;
 
@@ -137,115 +137,10 @@ public static class JsonContextGenerator
 
     #region Classes of the database
     /// <summary>
-    /// What is done with each class of the Entities project.
-    /// </summary>
-    private abstract class ClassVisitor
-    {
-        public abstract void Visit(Schema schema, string className, PropertyCollection props);
-    }
-
-    /// <summary>
-    /// Every class the Entities project has for a database, in generation order: tables, views, then the request and
-    /// result classes of procedures and functions (the same conditions as their files).
-    /// </summary>
-    private sealed class ClassWalker
-    {
-        private readonly Model _model;
-
-        public ClassWalker(Model model)
-        {
-            _model = model;
-        }
-
-        public void Walk(ClassVisitor visitor)
-        {
-            WalkEntities(visitor, CategoryNames.Entities, false);
-            WalkEntities(visitor, CategoryNames.Views, true);
-            WalkStoredProcs(visitor);
-            WalkFunctions(visitor);
-        }
-
-        private void WalkEntities(ClassVisitor visitor, string categoryName, bool isView)
-        {
-            var category = FindCategory(categoryName);
-            if(category?.Schemas == null)
-                return;
-
-            foreach(var schema in category.Schemas)
-            {
-                var entities = isView ? schema.Views : schema.Entities;
-                if(entities == null)
-                    continue;
-
-                foreach(var entity in entities)
-                    visitor.Visit(schema, Common.GenerateTypeName(entity), entity.Ps);
-            }
-        }
-
-        private void WalkStoredProcs(ClassVisitor visitor)
-        {
-            var category = FindCategory(CategoryNames.Procs);
-            if(category?.Schemas == null)
-                return;
-
-            foreach(var schema in category.Schemas)
-            {
-                if(schema.StoredProcs == null)
-                    continue;
-
-                foreach(var proc in schema.StoredProcs)
-                {
-                    if(!(proc.Par?.Count > 0) && proc.En == null)
-                        continue;
-
-                    if(proc.HPar)
-                        visitor.Visit(schema, Common.GenerateRequestTypeName(proc.N), proc.Par);
-
-                    if(proc.REn)
-                        visitor.Visit(schema, proc.En.N, proc.En.Ps);
-                }
-            }
-        }
-
-        private void WalkFunctions(ClassVisitor visitor)
-        {
-            var category = FindCategory(CategoryNames.Funcs);
-            if(category?.Schemas == null)
-                return;
-
-            foreach(var schema in category.Schemas)
-            {
-                if(schema.Functions == null)
-                    continue;
-
-                foreach(var func in schema.Functions)
-                {
-                    if(!(func.Par?.Count > 0) && func.En == null)
-                        continue;
-
-                    if(func.Par?.Count > 0)
-                        visitor.Visit(schema, Common.GenerateRequestTypeName(func.N), func.Par);
-
-                    if(func.En?.Ps?.Count > 0)
-                        visitor.Visit(schema, func.En.N, func.En.Ps);
-                }
-            }
-        }
-
-        private Category FindCategory(string categoryName)
-        {
-            if(_model.Categories == null || !_model.Categories.Contains(categoryName))
-                return null;
-
-            return _model.Categories.GetByName(categoryName);
-        }
-    }
-
-    /// <summary>
     /// The [JsonSerializable] of each class and of its List, named with the schema so two tables with the same name in
     /// different schemas both get one: Sales.Customer gives SalesCustomer and ListSalesCustomer.
     /// </summary>
-    private sealed class ClassCollector : ClassVisitor
+    private sealed class ClassCollector : EntityClassVisitor
     {
         private readonly CommonSettings _commonSettings;
         private readonly Model _model;
@@ -275,7 +170,7 @@ public static class JsonContextGenerator
         }
     }
 
-    private sealed class XmlFinder : ClassVisitor
+    private sealed class XmlFinder : EntityClassVisitor
     {
         public bool Found { get; private set; }
 

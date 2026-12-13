@@ -96,6 +96,13 @@ public sealed class SyncReport
     /// file is also in <see cref="FileChanges"/>, so its diff can be reviewed.
     /// </summary>
     public List<string> TargetFrameworksChanged { get; set; } = new List<string>();
+
+    /// <summary>
+    /// Packages added to generated projects the generated code needs: "MyApp.Entity: Microsoft.SqlServer.Types
+    /// 170.1000.7" for geography and geometry columns. A project that existed before has its project file in
+    /// <see cref="FileChanges"/> too, so its diff can be reviewed.
+    /// </summary>
+    public List<string> PackagesAdded { get; set; } = new List<string>();
     public List<SyncFileChange> FileChanges { get; set; } = new List<SyncFileChange>();
     public int UnchangedFileCount { get; set; }
     public List<ProjectFileCount> ProjectFileCounts { get; set; } = new List<ProjectFileCount>();
@@ -126,7 +133,7 @@ public sealed class SyncReport
         get
         {
             return FileChanges.Count == 0 && ProjectsCreated.Count == 0 && ExistingProjectsAdded.Count == 0 && ProjectsMoved.Count == 0
-                && ReferencesAdded.Count == 0 && ReferencesUpdated.Count == 0 && TargetFrameworksChanged.Count == 0 && !SolutionChanged
+                && ReferencesAdded.Count == 0 && ReferencesUpdated.Count == 0 && TargetFrameworksChanged.Count == 0 && PackagesAdded.Count == 0 && !SolutionChanged
                 && UnmarkedFiles.Count == 0;
         }
     }

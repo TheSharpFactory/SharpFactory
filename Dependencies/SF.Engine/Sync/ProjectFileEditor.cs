@@ -7,11 +7,12 @@ using System.Text.RegularExpressions;
 namespace SF.Engine.Sync;
 
 /// <summary>
-/// Reads and adds project references, and sets the target framework, in a project file's text, keeping the rest of
-/// the file exactly as it is.
+/// Reads and adds project references, adds package references and sets the target framework, in a project file's
+/// text, keeping the rest of the file exactly as it is.
 /// </summary>
 public static class ProjectFileEditor
 {
+    private static readonly Regex _packageReference = new Regex("<PackageReference\\s+Include\\s*=\\s*\"(?<name>[^\"]*)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex _projectReference = new Regex("<ProjectReference\\s+Include\\s*=\\s*\"(?<path>[^\"]*)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex _targetFramework = new Regex("<TargetFramework>\\s*(?<tfm>[^<\\s]*)\\s*</TargetFramework>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex _targetFrameworks = new Regex("<TargetFrameworks>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -107,17 +108,50 @@ public static class ProjectFileEditor
         return projectFileContent.Substring(0, found.Index) + moniker + projectFileContent.Substring(found.Index + found.Length);
     }
 
+    /// <summary>
+    /// Adds the package reference when the project has none to <paramref name="packageName"/> (whatever its version:
+    /// one the user set is kept). Returns the new content.
+    /// </summary>
+    public static string AddPackageReference(string projectFileContent, string packageName, string version, out bool changed)
+    {
+        changed = false;
+        var comments = GetCommentRanges(projectFileContent);
+        var matches = _packageReference.Matches(projectFileContent);
+        var lastPackage = -1;
+        for(var i = 0; i < matches.Count; i++)
+        {
+            if(IsInside(comments, matches[i].Index))
+                continue;
+
+            if(string.Equals(matches[i].Groups["name"].Value, packageName, StringComparison.OrdinalIgnoreCase))
+                return projectFileContent;
+
+            lastPackage = matches[i].Index;
+        }
+
+        changed = true;
+        var line = $"    <PackageReference Include=\"{packageName}\" Version=\"{version}\" />";
+        return AddItem(projectFileContent, line, lastPackage);
+    }
+
     private static string AddProjectReference(string projectFileContent, string relativePath)
     {
-        var newLine = projectFileContent.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var line = $"    <ProjectReference Include=\"{relativePath}\" />";
-
-        //add to the item group that already holds project references (not one inside a comment)
         var references = GetProjectReferences(projectFileContent);
-        if(references.Count > 0)
+        var lastReference = references.Count > 0 ? references[references.Count - 1].Index : -1;
+        return AddItem(projectFileContent, line, lastReference);
+    }
+
+    /// <summary>
+    /// Adds the line to the item group of the item at <paramref name="lastOfKind"/> (the last one of its kind, not in a
+    /// comment), or in a new item group before the end of the project when there is none (-1).
+    /// </summary>
+    private static string AddItem(string projectFileContent, string line, int lastOfKind)
+    {
+        var newLine = projectFileContent.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        if(lastOfKind > -1)
         {
-            var lastReference = references[references.Count - 1].Index;
-            var closing = projectFileContent.IndexOf("</ItemGroup>", lastReference, StringComparison.OrdinalIgnoreCase);
+            var closing = projectFileContent.IndexOf("</ItemGroup>", lastOfKind, StringComparison.OrdinalIgnoreCase);
             if(closing > -1)
             {
                 var lineStart = projectFileContent.LastIndexOf('\n', closing) + 1;

@@ -5,6 +5,40 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Spatial columns get their package (SF-250)
+
+Changes
+- A model with `geography` or `geometry` columns generated code that did not compile until the user added
+  `Microsoft.SqlServer.Types` (the user, 2026-12-13: when there are geography columns, provide what the projects need to
+  compile). Sync now adds `<PackageReference Include="Microsoft.SqlServer.Types" Version="170.1000.7" />` (the version
+  the generated-code tests compile with) to the model's Entity project when a class of that project has a geography
+  or geometry property, or a scalar function returns one (its repository method returns `SqlGeography`; review
+  finding) (`SpatialTypes.IsUsedBy`). The common Query project and the model's Repository use the types
+  too and reference the Entity project, so the package reaches them through it.
+- `ProjectFileEditor.AddPackageReference`: adds the reference next to the project's other packages, or in a new item
+  group; a reference to the package the project already has (any version, any case, not in a comment) is kept.
+- `SolutionProjectHost.EnsurePackage` (from `PrepareReferences`): a project that existed before shows its project file
+  in the report's file changes with the diff (like a .NET version change), a project created in the run shows as
+  new; `SyncReport.PackagesAdded` ("SFTest.Entity: Microsoft.SqlServer.Types 170.1000.7") counts in `IsUpToDate`.
+  The CLI prints "package added: ..." and writes `packagesAdded` in `--json`; the Sync page's summary counts packages.
+- The walk over the Entity project's classes (`EntityClassWalker`) moved out of `JsonContextGenerator` unchanged, so
+  the spatial check uses the same list as the JSON context.
+- README and TESTING.md no longer tell users to add the package.
+
+Tests
+- `EngineUnitTests.PackageReferencesAreAddedOnceAndKeepTheUsersVersion`.
+- `SolutionSyncTests`: a new solution's Entity project gets the package and the next check is up to date; an existing
+  Entity project without it gets it, the check listing the project file with its old and new content and writing
+  nothing; without spatial columns no package; a scalar function returning geography counts.
+  `SqliteProjectFileTests`: its Coverage model relabeled SQLite drops the spatial columns a SQLite database cannot
+  have. `JsonAndHelpTests`: `packagesAdded` in the sync JSON.
+- The Coverage model synced into a new solution builds with 0 errors (it failed with CS0234 on `Microsoft.SqlServer`
+  before); a solution synced before the fix gets the package on the next Sync and then builds with 0 errors.
+
+---
+
 ## 1.2.3.9 — 2026-12-13
 
 ### Generate TypeScript (SF-249)

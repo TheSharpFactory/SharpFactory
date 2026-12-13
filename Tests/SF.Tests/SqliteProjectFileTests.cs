@@ -68,6 +68,11 @@ public sealed class SqliteProjectFileTests
             foreach(var model in container.Models)
                 model.ConInfo.Kind = DatabaseKind.Sqlite;
 
+            //a SQLite database has no geography or geometry columns (the Coverage model's would add their package)
+            var allTypes = container.Models[0].Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Coverage").Entities.GetByName("AllType");
+            allTypes.Ps.Remove(allTypes.Ps.GetByName("GeographyCol"));
+            allTypes.Ps.Remove(allTypes.Ps.GetByName("GeometryCol"));
+
             var report = SolutionSync.Run(new SyncRequest { ModelContainer = container, SolutionPath = folder.Combine("App.slnx"), Preview = false }, NullProgressLog.Instance);
 
             Assert.True(report.Success, report.ErrorMessage);

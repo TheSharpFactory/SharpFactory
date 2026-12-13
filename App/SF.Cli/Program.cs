@@ -560,6 +560,9 @@ internal static class Program
         foreach(var framework in report.TargetFrameworksChanged)
             text.WriteLine($"   .NET version: {framework}");
 
+        foreach(var package in report.PackagesAdded)
+            text.WriteLine($"   package added: {package}");
+
         foreach(var unmarked in report.UnmarkedFiles)
             text.WriteLine($"   not a Sharp Factory file (Sync will stop): {unmarked}");
 
@@ -583,6 +586,7 @@ internal static class Program
         json.WriteStrings("referencesAdded", report.ReferencesAdded);
         json.WriteStrings("referencesUpdated", report.ReferencesUpdated);
         json.WriteStrings("targetFrameworksChanged", report.TargetFrameworksChanged);
+        json.WriteStrings("packagesAdded", report.PackagesAdded);
         json.WriteStrings("unmarkedFiles", report.UnmarkedFiles);
         writer.WriteNumber("unchangedFiles", report.UnchangedFileCount);
         writer.WriteStartArray("files");

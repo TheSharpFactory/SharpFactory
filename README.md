@@ -103,8 +103,8 @@ SELECT [B].[Id],[B].[Name],[B].[LastName],[B].[CityId],[B].[Balance],[B].[Status
 - **Database first:** it reads your database; it does not create or migrate it.
 - The generated projects target **.NET 10 or .NET 11** (you choose on the Sync page). Sync adds the one package they
   need to the Repository project it creates: `Microsoft.Data.SqlClient` for SQL Server, `Microsoft.Data.Sqlite` for
-  SQLite. A SQL Server database with `geography` or `geometry` columns also needs `Microsoft.SqlServer.Types` in the
-  Entity project.
+  SQLite. When a model has `geography` or `geometry` columns, Sync also adds `Microsoft.SqlServer.Types` to its Entity
+  project.
 - Files you add to the generated projects are never touched: Sync rewrites and removes only files that start with
   the Sharp Factory marker.
 - Point the app at development or test databases: to discover a stored procedure's result columns it may run the

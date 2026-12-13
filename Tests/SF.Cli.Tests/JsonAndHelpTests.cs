@@ -207,6 +207,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
             {
                 Assert.True(json.RootElement.GetProperty("preview").GetBoolean());
                 Assert.True(json.RootElement.GetProperty("solutionCreated").GetBoolean());
+                Assert.Equal(0, json.RootElement.GetProperty("packagesAdded").GetArrayLength());//SQLite: no geography columns
                 var files = json.RootElement.GetProperty("files");
                 Assert.True(files.GetArrayLength() > 0);
                 Assert.Equal("added", files[0].GetProperty("change").GetString());

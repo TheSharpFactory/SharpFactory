@@ -58,9 +58,80 @@ public sealed class SolutionSyncTests
                 var text = File.ReadAllText(folder.Combine("DataAccess", project, project + ".csproj"));
                 if(project == "SFTest.Repository")
                     Assert.Contains("<PackageReference Include=\"Microsoft.Data.SqlClient\" Version=\"7.1.2\" />", text);
+                else if(project == "SFTest.Entity")//the Coverage model has geography and geometry columns
+                    Assert.Contains("<PackageReference Include=\"Microsoft.SqlServer.Types\" Version=\"170.1000.7\" />", text);
                 else
                     Assert.DoesNotContain("PackageReference", text);
             }
+
+            Assert.Equal(new[] { "SFTest.Entity: Microsoft.SqlServer.Types 170.1000.7" }, report.PackagesAdded);
+            Assert.True(Sync(Fixtures.LoadCoverage(), folder.Combine("App.slnx"), true).IsUpToDate);
+        }
+    }
+
+    //geography and geometry columns: the Entities project gets the package their types come from, also when it was created before
+    [Fact]
+    public void SpatialColumnsGiveAnExistingEntitiesProjectItsPackage()
+    {
+        using(var folder = new TestFolder())
+        {
+            var solution = folder.Combine("App.slnx");
+            Assert.True(Sync(Fixtures.LoadCoverage(), solution, false).Success);
+            var projectFile = folder.Combine("DataAccess", "SFTest.Entity", "SFTest.Entity.csproj");
+            var withPackage = File.ReadAllText(projectFile);
+            var without = ProjectFileTemplate.Compose(TargetFrameworks.NET10, false);
+            File.WriteAllText(projectFile, without);
+
+            //the check lists the project file with its diff, and writes nothing
+            var preview = Sync(Fixtures.LoadCoverage(), solution, true);
+            Assert.Single(preview.PackagesAdded);
+            var change = Assert.Single(preview.FileChanges);
+            Assert.Equal(SyncFileChangeKind.Changed, change.Kind);
+            Assert.Equal(without, change.OldContent);
+            Assert.Equal(withPackage, change.NewContent);
+            Assert.Equal(without, File.ReadAllText(projectFile));
+
+            Assert.True(Sync(Fixtures.LoadCoverage(), solution, false).Success);
+            Assert.Equal(withPackage, File.ReadAllText(projectFile));
+            Assert.True(Sync(Fixtures.LoadCoverage(), solution, true).IsUpToDate);
+        }
+    }
+
+    //a scalar function that returns geography: its repository method returns SqlGeography, so the package is needed too
+    [Fact]
+    public void AScalarFunctionReturningGeographyNeedsThePackage()
+    {
+        var container = Fixtures.LoadCoverage();
+        var model = container.Models[0];
+        var allTypes = model.Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Coverage").Entities.GetByName("AllType");
+        allTypes.Ps.Remove(allTypes.Ps.GetByName("GeographyCol"));
+        allTypes.Ps.Remove(allTypes.Ps.GetByName("GeometryCol"));
+        Assert.False(SF.CodeGeneration.SpatialTypes.IsUsedBy(model));
+
+        foreach(var func in model.Categories.GetByName(CategoryNames.Funcs).Schemas.GetByName("Coverage").Functions)
+        {
+            if(func.SN == "ShipmentCount")
+                func.Sc.TId = 33;//geography
+        }
+
+        Assert.True(SF.CodeGeneration.SpatialTypes.IsUsedBy(model));
+    }
+
+    [Fact]
+    public void WithoutSpatialColumnsTheEntitiesProjectGetsNoPackage()
+    {
+        using(var folder = new TestFolder())
+        {
+            var container = Fixtures.LoadCoverage();
+            var allTypes = container.Models[0].Categories.GetByName(CategoryNames.Entities).Schemas.GetByName("Coverage").Entities.GetByName("AllType");
+            allTypes.Ps.Remove(allTypes.Ps.GetByName("GeographyCol"));
+            allTypes.Ps.Remove(allTypes.Ps.GetByName("GeometryCol"));
+
+            var report = Sync(container, folder.Combine("App.slnx"), false);
+
+            Assert.True(report.Success, report.ErrorMessage);
+            Assert.Empty(report.PackagesAdded);
+            Assert.DoesNotContain("PackageReference", File.ReadAllText(folder.Combine("DataAccess", "SFTest.Entity", "SFTest.Entity.csproj")));
         }
     }
 

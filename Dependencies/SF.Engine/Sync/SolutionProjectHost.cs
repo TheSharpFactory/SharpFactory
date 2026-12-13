@@ -36,8 +36,9 @@ internal sealed class SolutionProjectHost : IProjectHost
     private readonly HashSet<string> _projectFilesWithBom = new HashSet<string>(PathComparer);
     //each project file's text as it was on disk, before this run changed it
     private readonly Dictionary<string, string> _originalProjectFiles = new Dictionary<string, string>(PathComparer);
-    //project files whose target framework this run changes: they show in the report's file changes, with a diff
-    private readonly HashSet<string> _targetFrameworkChanged = new HashSet<string>(PathComparer);
+    //project files that existed before and whose target framework or packages this run changes: they show in the
+    //report's file changes, with a diff
+    private readonly HashSet<string> _reviewedProjectFiles = new HashSet<string>(PathComparer);
     //the folder returned for each project already prepared in this run
     private readonly Dictionary<string, string> _preparedProjects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     //projects moved in this run: name -> new project file
@@ -115,6 +116,11 @@ internal sealed class SolutionProjectHost : IProjectHost
     {
         foreach(var pair in ProjectReferenceRules.GetReferences(modelContainer, model))
             EnsureReference(pair.ProjectName, pair.ReferencedProjectName);
+
+        //geography and geometry columns: the Entities project needs their types' package (the projects that use its
+        //classes reference it, so they get the package too)
+        if(SF.CodeGeneration.SpatialTypes.IsUsedBy(model))
+            EnsurePackage(model.Layers.Entity.FullProjectName(modelContainer.CommonSettings), SF.CodeGeneration.SpatialTypes.PackageName, SF.CodeGeneration.SpatialTypes.PackageVersion);
     }
 
     public void WriteFile(List<CodeFile> filesInModel, string folder, string fileName, string content)
@@ -182,7 +188,7 @@ internal sealed class SolutionProjectHost : IProjectHost
             }
 
             _report.ProjectFilesChanged.Add(Path.GetRelativePath(_solution.Folder, projectFile));
-            if(_targetFrameworkChanged.Contains(projectFile))
+            if(_reviewedProjectFiles.Contains(projectFile))
                 AddProjectFileChange(projectFile);
 
             if(_preview)
@@ -194,8 +200,8 @@ internal sealed class SolutionProjectHost : IProjectHost
     }
 
     /// <summary>
-    /// A project file whose .NET version changes is listed with the generated files, so the change can be reviewed
-    /// (and counted) before Sync writes it.
+    /// A project file whose .NET version or packages change is listed with the generated files, so the change can be
+    /// reviewed (and counted) before Sync writes it.
     /// </summary>
     private void AddProjectFileChange(string projectFile)
     {
@@ -314,9 +320,36 @@ internal sealed class SolutionProjectHost : IProjectHost
 
         _projectFiles[projectFile] = newContent;
         _changedProjectFiles.Add(projectFile);
-        _targetFrameworkChanged.Add(projectFile);
+        _reviewedProjectFiles.Add(projectFile);
         _report.TargetFrameworksChanged.Add($"{projectName}: {oldMoniker} -> {_targetMoniker}");
         _log.Info($"{projectName}: {oldMoniker} -> {_targetMoniker}");
+    }
+
+    private void EnsurePackage(string projectName, string packageName, string version)
+    {
+        var project = _solution.FindProject(projectName);
+        if(project == null)
+            return;
+
+        //another solution's project file is left as it is
+        if(!IsInFolder(project.ProjectFile, _solution.Folder))
+            return;
+
+        var content = GetProjectFileContent(project.ProjectFile);
+        if(content == null)
+            return;
+
+        var newContent = ProjectFileEditor.AddPackageReference(content, packageName, version, out var changed);
+        if(!changed)
+            return;
+
+        _projectFiles[project.ProjectFile] = newContent;
+        _changedProjectFiles.Add(project.ProjectFile);
+        if(_originalProjectFiles.ContainsKey(project.ProjectFile))//a project created in this run shows as new, not as a diff
+            _reviewedProjectFiles.Add(project.ProjectFile);
+
+        _report.PackagesAdded.Add($"{project.Name}: {packageName} {version}");
+        _log.Info($"{project.Name}: package {packageName} {version} added");
     }
 
     private void EnsureReference(string projectName, string referencedProjectName)

@@ -3,6 +3,17 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Fixes
+
+- **Models with geography or geometry columns compile without adding a package.** Their C# types come from
+  `Microsoft.SqlServer.Types`; Sync now adds it to the model's Entity project, new or existing (the projects that use
+  the types get it through their reference to the Entity project). The Sync check lists the project file change with
+  its diff first, and a version of the package you already reference is kept.
+
+---
+
 ## 1.2.3.9 — 2026-12-13
 
 ### New

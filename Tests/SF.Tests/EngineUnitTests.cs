@@ -48,6 +48,33 @@ public sealed class EngineUnitTests
         Assert.Equal(2, ProjectFileEditor.GetProjectReferences(content).Count);
     }
 
+    //a package goes in once, next to the project's other packages; one the project has (any version, any case) is kept
+    [Fact]
+    public void PackageReferencesAreAddedOnceAndKeepTheUsersVersion()
+    {
+        var content = ProjectFileTemplate.Compose(TargetFrameworks.NET10, false);
+        content = ProjectFileEditor.AddPackageReference(content, "Microsoft.SqlServer.Types", "170.1000.7", out var added);
+        Assert.True(added);
+        Assert.Contains("  <ItemGroup>\r\n    <PackageReference Include=\"Microsoft.SqlServer.Types\" Version=\"170.1000.7\" />\r\n  </ItemGroup>\r\n\r\n</Project>", content);
+        Assert.Same(content, ProjectFileEditor.AddPackageReference(content, "microsoft.sqlserver.types", "170.1000.7", out var again));
+        Assert.False(again);
+
+        var withClient = ProjectFileTemplate.Compose(TargetFrameworks.NET10, true);
+        var both = ProjectFileEditor.AddPackageReference(withClient, "Microsoft.SqlServer.Types", "170.1000.7", out added);
+        Assert.True(added);
+        Assert.Equal(1, CountOccurrences(both, "<ItemGroup>"));
+        Assert.Contains("Version=\"7.1.2\" />\r\n    <PackageReference Include=\"Microsoft.SqlServer.Types\"", both);
+
+        var users = withClient.Replace("Microsoft.Data.SqlClient\" Version=\"7.1.2\"", "Microsoft.SqlServer.Types\" Version=\"160.1000.6\"");
+        Assert.Same(users, ProjectFileEditor.AddPackageReference(users, "Microsoft.SqlServer.Types", "170.1000.7", out again));
+        Assert.False(again);
+
+        //one in a comment does not count
+        var commented = content.Replace("<PackageReference", "<!-- <PackageReference").Replace("170.1000.7\" />", "170.1000.7\" /> -->");
+        Assert.True(ProjectFileEditor.AddPackageReference(commented, "Microsoft.SqlServer.Types", "170.1000.7", out added).Length > commented.Length);
+        Assert.True(added);
+    }
+
     [Fact]
     public void TheTargetFrameworkChangesOnlyWhenItIsAPlainOtherVersion()
     {
