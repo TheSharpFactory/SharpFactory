@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.0 — 2026-12-13
 
 ### Spatial columns get their package (SF-250)
 
