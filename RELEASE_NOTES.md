@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.2 — 2026-12-14
 
 ### Forward slashes in project references (SF-253)
 
