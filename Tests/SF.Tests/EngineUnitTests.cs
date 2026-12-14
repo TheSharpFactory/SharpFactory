@@ -75,6 +75,22 @@ public sealed class EngineUnitTests
         Assert.True(added);
     }
 
+    //Sync writes forward slashes: a reference written with backslashes is rewritten, one with forward slashes is kept
+    [Fact]
+    public void AReferenceWithBackslashesGetsForwardSlashes()
+    {
+        var content = ProjectFileTemplate.Compose(TargetFrameworks.NET10, false);
+        content = ProjectFileEditor.SetProjectReference(content, "B", "..\\B\\B.csproj", out _);
+
+        var fixedContent = ProjectFileEditor.SetProjectReference(content, "B", "../B/B.csproj", out var changed);
+        Assert.True(changed);
+        Assert.Contains("<ProjectReference Include=\"../B/B.csproj\" />", fixedContent);
+        Assert.DoesNotContain("\\", fixedContent);
+        Assert.Same(fixedContent, ProjectFileEditor.SetProjectReference(fixedContent, "B", "../B/B.csproj", out changed));
+        Assert.False(changed);
+        Assert.Equal("../B/B.csproj", ProjectFileEditor.ToReferencePath("..\\B\\B.csproj"));
+    }
+
     [Fact]
     public void TheTargetFrameworkChangesOnlyWhenItIsAPlainOtherVersion()
     {

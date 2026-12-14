@@ -493,7 +493,7 @@ public sealed class SolutionSyncTests
 
             //the references between moved projects still point at the right place
             var repository = File.ReadAllText(folder.Combine("Generated", "SFTest.Repository", "SFTest.Repository.csproj"));
-            Assert.Contains("..\\SFTest.Entity\\SFTest.Entity.csproj", repository);
+            Assert.Contains("../SFTest.Entity/SFTest.Entity.csproj", repository);
 
             var third = Sync(container, solution, false);
             Assert.True(third.IsUpToDate);
@@ -579,9 +579,9 @@ public sealed class SolutionSyncTests
             //a reference removed by hand, in a project file saved with a BOM (Visual Studio does that)
             var projectFile = folder.Combine("DataAccess", "SFTest.Repository", "SFTest.Repository.csproj");
             var text = File.ReadAllText(projectFile);
-            var start = text.IndexOf("    <ProjectReference Include=\"..\\SFTest.Entity\\SFTest.Entity.csproj\" />\r\n", System.StringComparison.Ordinal);
+            var start = text.IndexOf("    <ProjectReference Include=\"../SFTest.Entity/SFTest.Entity.csproj\" />\r\n", System.StringComparison.Ordinal);
             Assert.True(start >= 0, text);
-            text = text.Remove(start, "    <ProjectReference Include=\"..\\SFTest.Entity\\SFTest.Entity.csproj\" />\r\n".Length);
+            text = text.Remove(start, "    <ProjectReference Include=\"../SFTest.Entity/SFTest.Entity.csproj\" />\r\n".Length);
             File.WriteAllText(projectFile, text, new UTF8Encoding(true));
 
             var report = Sync(Fixtures.LoadCoverage(), solution, false);
@@ -590,7 +590,7 @@ public sealed class SolutionSyncTests
             Assert.Contains("SFTest.Repository -> SFTest.Entity", report.ReferencesAdded);
             var bytes = File.ReadAllBytes(projectFile);
             Assert.True(bytes.Length > 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF, "the BOM was dropped");
-            Assert.Contains("..\\SFTest.Entity\\SFTest.Entity.csproj", File.ReadAllText(projectFile));
+            Assert.Contains("../SFTest.Entity/SFTest.Entity.csproj", File.ReadAllText(projectFile));
         }
     }
 
@@ -703,7 +703,7 @@ public sealed class SolutionSyncTests
             Assert.True(report.Success, report.ErrorMessage);
             Assert.Contains("MyApp -> SFTest.Repository", report.ReferencesUpdated);
             var app = File.ReadAllText(appProject);
-            Assert.Contains("..\\Generated\\SFTest.Repository\\SFTest.Repository.csproj", app);
+            Assert.Contains("../Generated/SFTest.Repository/SFTest.Repository.csproj", app);
             Assert.DoesNotContain("DataAccess", app);
         }
     }

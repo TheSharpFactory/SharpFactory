@@ -166,6 +166,7 @@ change the generated code.
 
 | ID | Area | Item | Status |
 |----|------|------|--------|
+| SF-253 | Sync | Project references use forward slashes on every system; existing backslash references between generated projects are rewritten (user, 2026-12-13: always forward slash) | Done (unreleased) |
 | SF-252 | Generated code | The JSON context and the XDocument converter are in a `JsonContext` folder of the database folder (namespace unchanged, `global::` names kept: user, 2026-12-13) | Done (1.2.4.1) |
 | SF-251 | CLI, app | A new model file needs a root namespace: `sharpfactory new` fails without `--root-namespace` ("Missing root namespace (the default namespace of the generated code)") and the app's New wizard does not leave Common settings without one; an empty root namespace generated code that did not compile (user, 2026-12-13) | Done (1.2.4.1) |
 | SF-250 | Sync | Models with geography or geometry columns compile: Sync adds `Microsoft.SqlServer.Types` to the model's Entity project, new or existing (user, 2026-12-13: provide what the projects need to compile) | Done (1.2.4.0) |

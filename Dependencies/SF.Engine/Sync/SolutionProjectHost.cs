@@ -367,14 +367,29 @@ internal sealed class SolutionProjectHost : IProjectHost
         if(content == null)
             return;
 
-        var relativePath = Path.GetRelativePath(project.ProjectFolder, referenced.ProjectFile).Replace('/', '\\');
+        var relativePath = ProjectFileEditor.ToReferencePath(Path.GetRelativePath(project.ProjectFolder, referenced.ProjectFile));
+        var existed = HasReferenceTo(content, referenced.Name);
         var newContent = ProjectFileEditor.SetProjectReference(content, referenced.Name, relativePath, out var changed);
         if(!changed)
             return;
 
         _projectFiles[project.ProjectFile] = newContent;
         _changedProjectFiles.Add(project.ProjectFile);
-        _report.ReferencesAdded.Add($"{project.Name} -> {referenced.Name}");
+        if(existed)//its path was fixed: another place, or backslashes
+            _report.ReferencesUpdated.Add($"{project.Name} -> {referenced.Name}");
+        else
+            _report.ReferencesAdded.Add($"{project.Name} -> {referenced.Name}");
+    }
+
+    private static bool HasReferenceTo(string content, string projectName)
+    {
+        foreach(var reference in ProjectFileEditor.GetProjectReferences(content))
+        {
+            if(string.Equals(reference.Name, projectName, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -400,7 +415,7 @@ internal sealed class SolutionProjectHost : IProjectHost
                 if(!_movedProjects.TryGetValue(reference.Name, out var movedProjectFile))
                     continue;
 
-                var relativePath = Path.GetRelativePath(project.ProjectFolder, movedProjectFile).Replace('/', '\\');
+                var relativePath = ProjectFileEditor.ToReferencePath(Path.GetRelativePath(project.ProjectFolder, movedProjectFile));
                 var newContent = ProjectFileEditor.SetProjectReference(content, reference.Name, relativePath, out var changed);
                 if(!changed)
                     continue;

@@ -46,8 +46,18 @@ public static class ProjectFileEditor
     }
 
     /// <summary>
+    /// A project reference's path as Sync writes it: relative, with forward slashes on every system (MSBuild reads
+    /// them everywhere, and a project file synced on Windows works unchanged on Linux and macOS).
+    /// </summary>
+    public static string ToReferencePath(string relativePath)
+    {
+        return relativePath.Replace('\\', '/');
+    }
+
+    /// <summary>
     /// Makes the project reference to <paramref name="projectName"/> point to <paramref name="relativePath"/>:
-    /// adds it when missing, fixes its path when it points somewhere else. Returns the new content.
+    /// adds it when missing, fixes its path when it points somewhere else or is written with other separators (a
+    /// "..\B\B.csproj" becomes the "../B/B.csproj" Sync writes). Returns the new content.
     /// </summary>
     public static string SetProjectReference(string projectFileContent, string projectName, string relativePath, out bool changed)
     {
@@ -57,7 +67,7 @@ public static class ProjectFileEditor
             if(!string.Equals(reference.Name, projectName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if(string.Equals(NormalizeSeparators(reference.Include), NormalizeSeparators(relativePath), StringComparison.OrdinalIgnoreCase))
+            if(string.Equals(reference.Include, relativePath, StringComparison.OrdinalIgnoreCase))
                 return projectFileContent;
 
             changed = true;

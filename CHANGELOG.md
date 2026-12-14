@@ -3,6 +3,18 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **Project references use forward slashes.** Sync writes `../MyApp.Entity/MyApp.Entity.csproj` instead of
+  `..\MyApp.Entity\MyApp.Entity.csproj` on every system, so project files synced on Windows read the same on Linux
+  and macOS. References between generated projects that still have backslashes get forward slashes at the next Sync
+  (reported as references updated); a reference of yours to a generated project that moves gets the new path with
+  forward slashes.
+
+---
+
 ## 1.2.4.1 — 2026-12-13
 
 ### Changes

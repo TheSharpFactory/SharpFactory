@@ -5,6 +5,27 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Forward slashes in project references (SF-253)
+
+Changes
+- Sync wrote `ProjectReference Include` paths with backslashes (`Path.GetRelativePath(...).Replace('/', '\\')` in
+  `SolutionProjectHost.EnsureReference` and `FixReferencesToMovedProjects`); a solution's application team had to
+  correct 18 of them by hand (the user, 2026-12-13: we should always use forward slash). Both now go through
+  `ProjectFileEditor.ToReferencePath`, which writes `/` on every system.
+- `ProjectFileEditor.SetProjectReference` no longer treats a path that differs only in its separators as the same:
+  an existing `..\B\B.csproj` becomes `../B/B.csproj` (still case-insensitive). `EnsureReference` reports such a fix
+  under references updated, not added. A path already written with forward slashes is left as it is.
+
+Tests
+- `EngineUnitTests.AReferenceWithBackslashesGetsForwardSlashes`. `SolutionSyncTests`: the moved-project, BOM and
+  application-project tests expect forward slashes.
+- A solution synced before (two model files, `Director` and `HyperNova`, 9 references each): the next Sync reports
+  `updated: 9` for each, no reference has a backslash, and the check after it has nothing to do.
+
+---
+
 ## 1.2.4.1 — 2026-12-13
 
 ### A new model file needs a root namespace (SF-251)
