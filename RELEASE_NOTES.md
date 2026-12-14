@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.3 — 2026-12-14
 
 ### TypeScript folder (SF-254)
 

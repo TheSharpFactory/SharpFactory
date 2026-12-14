@@ -166,7 +166,7 @@ change the generated code.
 
 | ID | Area | Item | Status |
 |----|------|------|--------|
-| SF-254 | CLI, app, generated code | TypeScript folder: `--typescript <folder>` (and the Settings page's box) writes the TypeScript into a folder from the solution's folder, like the dependencies folder; `new` takes the JSON and TypeScript settings (user, 2026-12-14: no one will import from inside the C# folder; `--typescript "folder path"`, relative like the dependencies folder) | Done (unreleased) |
+| SF-254 | CLI, app, generated code | TypeScript folder: `--typescript <folder>` (and the Settings page's box) writes the TypeScript into a folder from the solution's folder, like the dependencies folder; `new` takes the JSON and TypeScript settings (user, 2026-12-14: no one will import from inside the C# folder; `--typescript "folder path"`, relative like the dependencies folder) | Done (1.2.4.3) |
 | SF-253 | Sync | Project references use forward slashes on every system; existing backslash references between generated projects are rewritten (user, 2026-12-13: always forward slash) | Done (1.2.4.2) |
 | SF-252 | Generated code | The JSON context and the XDocument converter are in a `JsonContext` folder of the database folder (namespace unchanged, `global::` names kept: user, 2026-12-13) | Done (1.2.4.1) |
 | SF-251 | CLI, app | A new model file needs a root namespace: `sharpfactory new` fails without `--root-namespace` ("Missing root namespace (the default namespace of the generated code)") and the app's New wizard does not leave Common settings without one; an empty root namespace generated code that did not compile (user, 2026-12-13) | Done (1.2.4.1) |
