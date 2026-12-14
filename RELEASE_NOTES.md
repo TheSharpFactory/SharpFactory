@@ -5,6 +5,39 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### TypeScript folder (SF-254)
+
+Changes
+- The TypeScript folder was always beside the generated projects (`<Dependencies>/<Root>.TypeScript`), so a
+  front-end had to import across into the C# folder (the user, 2026-12-14: no one is going to do that; `--typescript
+  "folder path"`, relative like the dependencies folder). New setting `CommonSettings.TypeScriptFolder` (null by
+  default and then not written to the model file; copied by `Clone`): a path from the solution's folder (the output
+  folder for `generate`). `IProjectHost.GetPath` resolves it (`SolutionProjectHost`: the solution's folder,
+  `FolderProjectHost`: the output folder); an absolute path stays as it is. Empty keeps the folder beside the
+  projects. Backslashes are read as forward slashes.
+- `GenerationRunner` remembers only the model's own subfolder of the TypeScript folder (`<folder>/<Model>`), so Sync
+  deletes stale generated files there and never in another model file's models when two share the folder. The
+  report shows it as `<folder>/<Model>`.
+- CLI: `--typescript` takes a folder, `yes` or `no`. A folder turns TypeScript on and is saved with forward slashes
+  and no slash at the end; `yes` and `no` keep the folder. An empty value is a usage error (exit 2) and saves
+  nothing. `settings` shows `TypeScript folder:`; `--json` has `typescriptFolder`. `new` takes the output options
+  (`--system-text-json`, `--optimize-json`, `--typescript`, `--dotnet`) through `FileCommands.ApplyOutputSettings`,
+  checked before the database is read. Help shows the options and an example with all of them.
+- Settings page: a TypeScript folder box under Generate TypeScript (enabled while it is checked).
+
+Tests
+- `GeneratedTypeScriptTests`: Sync writes into `web/src/models` from the solution's folder, deletes a stale file
+  there, keeps another model file's generated file and the user's file, and on turning off deletes only its own;
+  generate writes from the output folder (a backslash path).
+- `FileCommandsTests.TypeScriptTakesAFolder` (backslashes and a trailing slash, `no` and `yes` keep the folder, the
+  JSON), an empty `--typescript` saves nothing, the settings text has the folder line.
+  `ModelCommandsTests.NewTakesTheJsonAndTypeScriptSettings`, `NewWithAWrongTypeScriptValueWritesNothing`.
+- `SyncFlowTests.TheTypeScriptFolderBoxPutsTheFilesThere` (SF.App.Tests).
+
+---
+
 ## 1.2.4.2 — 2026-12-14
 
 ### Forward slashes in project references (SF-253)

@@ -34,6 +34,11 @@ public sealed class FolderProjectHost : IProjectHost
         return Path.Combine(_outputFolder, folderName);
     }
 
+    public string GetPath(string relativePath)
+    {
+        return Path.GetFullPath(Path.Combine(_outputFolder, relativePath));
+    }
+
     public void PrepareReferences(ModelContainer modelContainer, Model model)
     {
     }

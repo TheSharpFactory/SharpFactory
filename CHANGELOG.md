@@ -3,6 +3,20 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **TypeScript goes where the front-end is.** `--typescript <folder>` writes the TypeScript files into that folder,
+  which starts at the solution's folder like the dependencies folder: `--typescript web/src/models` gives
+  `web/src/models/<Model>/<Schema>/Customer.ts`. The Settings page has a TypeScript folder box. Without a folder the
+  files go where they went before, beside the projects. Sync deletes stale generated files only in this model
+  file's own model folders, so two model files can share the folder, and your own files there are never touched.
+- **`new` takes the JSON and TypeScript settings.** `sharpfactory new` also takes `--system-text-json`,
+  `--optimize-json`, `--typescript` and `--dotnet`, so one command sets up everything.
+
+---
+
 ## 1.2.4.2 — 2026-12-14
 
 ### Changes

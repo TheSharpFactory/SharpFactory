@@ -50,7 +50,14 @@
             <StackPanel>
               <CheckBox Name="GenerateTypeScriptBox" IsChecked="{Binding GenerateTypeScript}" Content="Generate TypeScript" />
               <TextBlock Classes="subtle" FontSize="12" Margin="28,0,0,0" TextWrapping="Wrap"
-                         Text="A TypeScript folder beside the projects: an interface for each table and view, with the C# names. With Optimize JSON, converters to and from the short names." />
+                         Text="An interface for each table and view, with the C# names. With Optimize JSON, converters to and from the short names." />
+            </StackPanel>
+            <StackPanel Margin="28,0,0,0" IsEnabled="{Binding GenerateTypeScript}">
+              <TextBlock Classes="label" Text="TypeScript folder" />
+              <TextBox Name="TypeScriptFolderBox" Text="{Binding Settings.TypeScriptFolder}" MaxWidth="480" HorizontalAlignment="Stretch"
+                       Watermark="web/src/models" />
+              <TextBlock Classes="subtle" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                         Text="Where the files go, from the solution's folder like the dependencies folder. Empty: a folder beside the projects." />
             </StackPanel>
           </StackPanel>
         </StackPanel>

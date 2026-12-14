@@ -97,6 +97,43 @@ CREATE TABLE ""Café"" (Id INTEGER PRIMARY KEY);
         }
     }
 
+    //one command: the namespace, the C# folder, the JSON context and the TypeScript folder
+    [Fact]
+    public void NewTakesTheJsonAndTypeScriptSettings()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "shop.db", _script);
+            var file = folder.Combine("shop.edmj");
+
+            var result = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all", "--root-namespace", "ShopApp", "--dependencies-folder", "DataAccess",
+                "--system-text-json", "yes", "--typescript", "web/src/models");
+
+            Assert.True(result.ExitCode == 0, result.Error);
+            var settings = Load(file).CommonSettings;
+            Assert.Equal("DataAccess", settings.DependenciesFolder);
+            Assert.Equal(YesOrNo.Yes, settings.EnableSystemTextJson);
+            Assert.Equal(YesOrNo.Yes, settings.GenerateTypeScript);
+            Assert.Equal("web/src/models", settings.TypeScriptFolder);
+        }
+    }
+
+    [Fact]
+    public void NewWithAWrongTypeScriptValueWritesNothing()
+    {
+        using(var folder = new TestFolder())
+        {
+            var database = Cli.CreateSqlite(folder, "shop.db", _script);
+            var file = folder.Combine("shop.edmj");
+
+            var result = Cli.Run(folder, "new", file, "Shop", "--sqlite", database, "--all", "--root-namespace", "ShopApp", "--typescript", " ");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Contains("--typescript takes a folder", result.Error, StringComparison.Ordinal);
+            Assert.False(File.Exists(file));
+        }
+    }
+
     [Fact]
     public void NewDoesNotOverwriteAFile()
     {

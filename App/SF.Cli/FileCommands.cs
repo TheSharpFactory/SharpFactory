@@ -222,7 +222,7 @@ internal static class FileCommands
     /// </summary>
     public static int Settings(string[] args)
     {
-        var valueOptions = new[] { "--root-namespace", "--dependencies-folder", "--root-namespace-in-project-names", "--indent", "--system-text-json", "--optimize-json", "--typescript", "--dotnet" };
+        var valueOptions = ModelCommands.Join(new[] { "--root-namespace", "--dependencies-folder", "--root-namespace-in-project-names", "--indent" }, OutputOptions);
         var parsed = CommandArgs.Parse(args, 1, 1, new[] { Output.JsonFlag }, valueOptions);
         if(parsed.Error != null)
             return Program.ArgumentError(parsed.Error);
@@ -257,6 +257,7 @@ internal static class FileCommands
             text.WriteLine($"System.Text.Json: {YesNo(settings.EnableSystemTextJson)}");
             text.WriteLine($"optimize JSON: {YesNo(settings.OptimizeJson)}");
             text.WriteLine($"TypeScript: {YesNo(settings.GenerateTypeScript)}");
+            text.WriteLine($"TypeScript folder: {DescribeTypeScriptFolder(settings)}");
             text.WriteLine($".NET version: {ProjectFileTemplate.GetDisplayName(settings.TargetFramework ?? TargetFrameworks.NET10)}");
             if(output.Json != null)
             {
@@ -371,6 +372,29 @@ internal static class FileCommands
             settings.IndentSize = indent;
         }
 
+        var useRootNamespace = parsed.Value("--root-namespace-in-project-names");
+        if(useRootNamespace != null)
+        {
+            var value = ReadYesNo(useRootNamespace);
+            if(value == null)
+                return Program.ArgumentError("--root-namespace-in-project-names takes yes or no.");
+
+            settings.UseRootNSInProjectName = value.Value;
+        }
+
+        return ApplyOutputSettings(settings, parsed);
+    }
+
+    /// <summary>
+    /// The options of what is generated (settings and new take them): JSON, TypeScript and the .NET version.
+    /// </summary>
+    internal static readonly string[] OutputOptions = { "--system-text-json", "--optimize-json", "--typescript", "--dotnet" };
+
+    /// <summary>
+    /// Sets what the output options give. Returns the exit code of a wrong value, or null when every value is fine.
+    /// </summary>
+    internal static int? ApplyOutputSettings(CommonSettings settings, CommandArgs parsed)
+    {
         if(parsed.HasValue("--dotnet"))
         {
             var framework = ReadFramework(parsed.Value("--dotnet"));
@@ -380,40 +404,67 @@ internal static class FileCommands
             settings.TargetFramework = framework.Value;
         }
 
-        var yesNoOptions = new[] { "--root-namespace-in-project-names", "--system-text-json", "--optimize-json", "--typescript" };
-        foreach(var option in yesNoOptions)
+        var systemTextJson = parsed.Value("--system-text-json");
+        if(systemTextJson != null)
         {
-            var text = parsed.Value(option);
-            if(text == null)
-                continue;
-
-            var value = ReadYesNo(text);
+            var value = ReadYesNo(systemTextJson);
             if(value == null)
-                return Program.ArgumentError($"{option} takes yes or no.");
+                return Program.ArgumentError("--system-text-json takes yes or no.");
 
-            SetYesNo(settings, option, value.Value);
+            settings.EnableSystemTextJson = value.Value;
         }
+
+        var optimizeJson = parsed.Value("--optimize-json");
+        if(optimizeJson != null)
+        {
+            var value = ReadYesNo(optimizeJson);
+            if(value == null)
+                return Program.ArgumentError("--optimize-json takes yes or no.");
+
+            settings.OptimizeJson = value.Value;
+        }
+
+        var typeScript = parsed.Value("--typescript");
+        if(typeScript != null && !SetTypeScript(settings, typeScript))
+            return Program.ArgumentError(TypeScriptTakes);
 
         return null;
     }
 
-    private static void SetYesNo(CommonSettings settings, string option, YesOrNo value)
+    public const string TypeScriptTakes = "--typescript takes a folder (from the solution's folder, like the dependencies folder): --typescript web/src/models. yes uses the folder set before (or one beside the projects), no turns it off.";
+
+    /// <summary>
+    /// --typescript: a folder turns TypeScript on and writes it there; yes and no turn it on and off and keep the
+    /// folder. False when the value is empty.
+    /// </summary>
+    private static bool SetTypeScript(CommonSettings settings, string text)
     {
-        switch(option)
+        var value = ReadYesNo(text);
+        if(value != null)
         {
-            case "--root-namespace-in-project-names":
-                settings.UseRootNSInProjectName = value;
-                break;
-            case "--system-text-json":
-                settings.EnableSystemTextJson = value;
-                break;
-            case "--typescript":
-                settings.GenerateTypeScript = value;
-                break;
-            default:
-                settings.OptimizeJson = value;
-                break;
+            settings.GenerateTypeScript = value.Value;
+            return true;
         }
+
+        //forward slashes, like the project references: the model file is shared between Windows, Linux and macOS
+        var folder = text.Trim().Replace('\\', '/').TrimEnd('/');
+        if(folder.Length == 0)
+            return false;
+
+        settings.TypeScriptFolder = folder;
+        settings.GenerateTypeScript = YesOrNo.Yes;
+        return true;
+    }
+
+    /// <summary>
+    /// The TypeScript folder as settings shows it: the folder set, or the one beside the projects.
+    /// </summary>
+    private static string DescribeTypeScriptFolder(CommonSettings settings)
+    {
+        if(!string.IsNullOrWhiteSpace(settings.TypeScriptFolder))
+            return settings.TypeScriptFolder;
+
+        return SF.CodeGeneration.TypeScriptEntityGenerator.GenerateFolderName(settings) + " (in the dependencies folder)";
     }
 
     /// <summary>

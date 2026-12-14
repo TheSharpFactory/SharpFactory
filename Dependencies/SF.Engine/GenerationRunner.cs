@@ -181,14 +181,15 @@ public static class GenerationRunner
         log.Info($"Processing Model {m.Name} Project: Repository Interfaces");
         folders.IRepository = tracker.PrepareProject(m.Layers.IRepository.FullProjectName(commonSettings), m.Name);
 
-        var typeScriptFolder = TypeScriptEntityGenerator.GenerateFolderName(commonSettings);
+        var typeScriptName = GetTypeScriptFolderName(commonSettings);
+        var typeScriptFolder = GetTypeScriptFolder(commonSettings, host);
         if(commonSettings.GenerateTypeScript == YesOrNo.Yes && (hasEntities || hasViews))
         {
             log.Info($"Processing Model {m.Name} Folder: TypeScript");
-            folders.TypeScript = tracker.PrepareFolder(typeScriptFolder, m.Name);
+            folders.TypeScript = tracker.PrepareFolder(typeScriptName, typeScriptFolder, m.Name);
         }
         else
-            tracker.RememberFolderIfFound(typeScriptFolder);//turned off: Sync deletes the files generated before
+            tracker.RememberFolderIfFound(typeScriptName, typeScriptFolder, m.Name);//turned off: Sync deletes the files generated before
 
         log.Info($"Processing Model {m.Name} References: Synchronizing Project References");
         host.PrepareReferences(modelContainer, m);
@@ -229,6 +230,31 @@ public static class GenerationRunner
             log.Info($"Processing Model {m.Name} System.Text.Json Context....");
             CodeGenUtils.ModelProjects.ProcessJsonContext(filesInModel, commonSettings, m, folders.Entities);
         }
+    }
+
+    /// <summary>
+    /// The TypeScript folder as the settings give it: the TypeScript Folder setting ("web/src/models"), or the folder
+    /// named like a project ("MyApp.TypeScript").
+    /// </summary>
+    private static string GetTypeScriptFolderName(CommonSettings commonSettings)
+    {
+        if(string.IsNullOrWhiteSpace(commonSettings.TypeScriptFolder))
+            return TypeScriptEntityGenerator.GenerateFolderName(commonSettings);
+
+        return commonSettings.TypeScriptFolder.Trim().Replace('\\', '/');
+    }
+
+    /// <summary>
+    /// The TypeScript folder's full path: the TypeScript Folder setting from the solution's folder (the output folder
+    /// for generate), or beside the projects.
+    /// </summary>
+    private static string GetTypeScriptFolder(CommonSettings commonSettings, IProjectHost host)
+    {
+        if(string.IsNullOrWhiteSpace(commonSettings.TypeScriptFolder))
+            return host.GetFolder(TypeScriptEntityGenerator.GenerateFolderName(commonSettings));
+
+        //the app's box takes either slash; the model file goes between Windows, Linux and macOS
+        return host.GetPath(GetTypeScriptFolderName(commonSettings));
     }
 
     private static void GenerateEntities(ModelContainer modelContainer, Model m, Category category, bool isView, string label, ModelFolders folders, IProgressLog log, List<CodeFile> filesInModel)
@@ -419,26 +445,27 @@ public static class GenerationRunner
         }
 
         /// <summary>
-        /// A folder of generated files that is not a project (the TypeScript folder): remembered like a project, so
-        /// Sync counts its files and deletes its stale ones.
+        /// The model's subfolder of a folder of generated files that is not a project (the TypeScript folder):
+        /// remembered like a project, so Sync counts its files and deletes its stale ones. Only the model's own
+        /// subfolder: the folder can be shared with another model file's models.
         /// </summary>
-        public string PrepareFolder(string folderName, string subFolder)
+        public string PrepareFolder(string folderName, string folder, string modelName)
         {
-            var folder = _host.GetFolder(folderName);
             IOUtils.CreateFolder(folder);//not in a preview
-            Remember(folderName, folder);
-            return IOUtils.CreateSubFolder(folder, subFolder);
+            var modelFolder = IOUtils.CreateSubFolder(folder, modelName);
+            Remember(folderName + "/" + modelName, modelFolder);
+            return modelFolder;
         }
 
         /// <summary>
-        /// The folder of generated files left from before, when the model generates none now: remembered so Sync
-        /// deletes its stale files.
+        /// The model's subfolder of generated files left from before, when the model generates none now: remembered so
+        /// Sync deletes its stale files.
         /// </summary>
-        public void RememberFolderIfFound(string folderName)
+        public void RememberFolderIfFound(string folderName, string folder, string modelName)
         {
-            var folder = _host.GetFolder(folderName);
-            if(Directory.Exists(folder))
-                Remember(folderName, folder);
+            var modelFolder = Path.Combine(folder, modelName);
+            if(Directory.Exists(modelFolder))
+                Remember(folderName + "/" + modelName, modelFolder);
         }
 
         private void Remember(string name, string folder)

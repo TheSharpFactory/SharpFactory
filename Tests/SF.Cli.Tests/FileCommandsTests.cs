@@ -108,7 +108,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
 
             Assert.Equal(0, result.ExitCode);
             var expected = string.Join(Environment.NewLine, "root namespace: ShopApp", "dependencies folder: Dependencies", "root namespace in project names: yes",
-                "indent: 4", "System.Text.Json: no", "optimize JSON: no", "TypeScript: no", ".NET version: .NET 10") + Environment.NewLine;
+                "indent: 4", "System.Text.Json: no", "optimize JSON: no", "TypeScript: no", "TypeScript folder: ShopApp.TypeScript (in the dependencies folder)", ".NET version: .NET 10") + Environment.NewLine;
             Assert.Equal(expected, result.Output);
             Assert.Equal(before, File.ReadAllText(file));
         }
@@ -174,6 +174,7 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
     [InlineData("--optimize-json", "maybe")]
     [InlineData("--dependencies-folder", " ")]
     [InlineData("--root-namespace", " ")]
+    [InlineData("--typescript", " ")]
     public void SettingsWithAWrongValueSavesNothing(string option, string value)
     {
         using(var folder = new TestFolder())
@@ -185,6 +186,39 @@ CREATE VIEW RegionNames AS SELECT Id, Name FROM Region;
 
             Assert.Equal(2, result.ExitCode);
             Assert.Equal(before, File.ReadAllText(file));
+        }
+    }
+
+    //a folder turns TypeScript on and puts it there (forward slashes, no slash at the end); no and yes keep the folder
+    [Fact]
+    public void TypeScriptTakesAFolder()
+    {
+        using(var folder = new TestFolder())
+        {
+            var file = CreateFile(folder, out _);
+
+            var result = Cli.Run(folder, "settings", file, "--typescript", "web\\src\\models\\");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("TypeScript: yes", result.Output, StringComparison.Ordinal);
+            Assert.Contains("TypeScript folder: web/src/models", result.Output, StringComparison.Ordinal);
+            var settings = ModelCommandsTests.Load(file).CommonSettings;
+            Assert.Equal(YesOrNo.Yes, settings.GenerateTypeScript);
+            Assert.Equal("web/src/models", settings.TypeScriptFolder);
+
+            Assert.Equal(0, Cli.Run(folder, "settings", file, "--typescript", "no").ExitCode);
+            settings = ModelCommandsTests.Load(file).CommonSettings;
+            Assert.Equal(YesOrNo.No, settings.GenerateTypeScript);
+            Assert.Equal("web/src/models", settings.TypeScriptFolder);
+
+            result = Cli.Run(folder, "settings", file, "--typescript", "yes", "--json");
+            Assert.Equal(0, result.ExitCode);
+            using(var json = System.Text.Json.JsonDocument.Parse(result.Output))
+                Assert.Equal("web/src/models", json.RootElement.GetProperty("settings").GetProperty("typescriptFolder").GetString());
+
+            settings = ModelCommandsTests.Load(file).CommonSettings;
+            Assert.Equal(YesOrNo.Yes, settings.GenerateTypeScript);
+            Assert.Equal("web/src/models", settings.TypeScriptFolder);
         }
     }
 

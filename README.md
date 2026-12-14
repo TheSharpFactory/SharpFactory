@@ -188,8 +188,11 @@ sharpfactory --version
 - `<objects>` is `--all`, or `--objects Sales.Customer,Sales.Order` (SQLite's schema is `Main`). `objects` with a
   connection lists what a database has; `objects <model.edmj> --available` marks what the model has.
 - `new` makes the file and its first model, with the settings of the app's first step: `--root-namespace`,
-  `--dependencies-folder`, `--indent`, `--root-namespace-in-project-names yes|no`. `settings` also sets
-  `--system-text-json`, `--optimize-json` and `--dotnet 10|11`.
+  `--dependencies-folder`, `--indent`, `--root-namespace-in-project-names yes|no`. `new` and `settings` also take
+  `--system-text-json yes|no`, `--optimize-json yes|no`, `--typescript <folder>|yes|no` and `--dotnet 10|11`.
+- `--typescript <folder>` writes an interface per table and view into that folder. Like the dependencies folder,
+  the folder starts at the solution's folder: `--typescript web/src/models` gives `web/src/models/<Model>/<Schema>/`.
+  `yes` uses the folder set before, or one beside the projects; `no` turns TypeScript off.
 - `update` reads each model again from its database and saves the file: objects the database no longer has drop
   out, `--add` brings objects in and `--remove` takes them out. With `--check` it saves nothing and exits with 1
   when a model would change, so a build can tell that the model is behind the database.
@@ -203,6 +206,13 @@ database to a solution that builds:
 ```
 sharpfactory new shop.edmj Shop --sqlite shop.db --all --root-namespace ShopApp
 sharpfactory sync shop.edmj ShopApp/ShopApp.slnx
+```
+
+With the generated projects in a `DataAccess` folder, a JSON context and TypeScript for a front-end in `web`:
+
+```
+sharpfactory new shop.edmj Shop --server localhost --database Shop --all --root-namespace ShopApp --dependencies-folder DataAccess --system-text-json yes --typescript web/src/models
+sharpfactory sync shop.edmj App.slnx
 ```
 
 ## Building

@@ -43,6 +43,17 @@ internal sealed class CommandHelp
         "  --indent <n>                                 spaces per indent level (4)",
     };
 
+    private static readonly string[] _outputSettings =
+    {
+        "  --system-text-json yes|no                    a System.Text.Json source generation context per database (no)",
+        "  --optimize-json yes|no                       short JSON property names, kept in the model file (no)",
+        "  --typescript <folder>|yes|no                 an interface per table and view, written in the folder (no). The folder",
+        "                                               starts at the solution's folder, like the dependencies folder:",
+        "                                               --typescript web/src/models. yes: the folder set before, or one beside",
+        "                                               the projects",
+        "  --dotnet 10|11                               the .NET version of the generated projects (10)",
+    };
+
     private static readonly string[] _json =
     {
         "  --json                          the result as one JSON object on standard output (progress on standard error)",
@@ -60,11 +71,13 @@ internal sealed class CommandHelp
                 Name = "new",
                 Synopsis = "sharpfactory new <model.edmj> <model name> <connection> <objects> --root-namespace <name> [settings] [--json]",
                 Summary = "Creates a model file with its first model (the app's New).",
-                Details = Join(_connection, _objects, _settings, _json, new[]
+                Details = Join(_connection, _objects, _settings, _outputSettings, _json, new[]
                 {
                     "--root-namespace is required: every generated namespace starts with it.",
                     "The file must not exist; its folder is created when missing. Nothing is written when a check fails.",
                     "Example: sharpfactory new shop.edmj Shop --sqlite shop.db --all --root-namespace ShopApp",
+                    "Example: sharpfactory new shop.edmj Shop --server localhost --database Shop --all --root-namespace ShopApp",
+                    "         --dependencies-folder DataAccess --system-text-json yes --typescript web/src/models",
                 }),
             },
             new CommandHelp
@@ -114,15 +127,9 @@ internal sealed class CommandHelp
             new CommandHelp
             {
                 Name = "settings",
-                Synopsis = "sharpfactory settings <model.edmj> [settings] [--system-text-json yes|no] [--optimize-json yes|no] [--typescript yes|no] [--dotnet 10|11] [--json]",
+                Synopsis = "sharpfactory settings <model.edmj> [settings] [--system-text-json yes|no] [--optimize-json yes|no] [--typescript <folder>|yes|no] [--dotnet 10|11] [--json]",
                 Summary = "Shows the settings every model shares; options set them and save the file.",
-                Details = Join(_settings, new[]
-                {
-                    "  --system-text-json yes|no                    a System.Text.Json source generation context per database (no)",
-                    "  --optimize-json yes|no                       short JSON property names, kept in the model file (no)",
-                    "  --typescript yes|no                          a TypeScript folder: an interface per table and view (no)",
-                    "  --dotnet 10|11                               the .NET version of the generated projects (10)",
-                }, _json, new[] { "Nothing is saved when a value is wrong." }),
+                Details = Join(_settings, _outputSettings, _json, new[] { "Nothing is saved when a value is wrong." }),
             },
             new CommandHelp
             {

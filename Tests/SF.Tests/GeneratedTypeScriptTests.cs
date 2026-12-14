@@ -233,6 +233,69 @@ public sealed class GeneratedTypeScriptTests
         }
     }
 
+    //the TypeScript folder setting: from the solution's folder, like the dependencies folder; Sync cleans only this
+    //model file's models there (another model file can share the folder), and the user's files stay
+    [Fact]
+    public void SyncWritesTheTypeScriptInTheFolderSetFromTheSolutionsFolder()
+    {
+        using(var folder = new TestFolder())
+        {
+            var solution = folder.Combine("App.slnx");
+            var container = Fixtures.LoadCoverage();
+            container.CommonSettings.GenerateTypeScript = YesOrNo.Yes;
+            container.CommonSettings.TypeScriptFolder = "web/src/models";
+
+            var models = folder.Combine("web", "src", "models");
+            var otherModelFile = Path.Combine(models, "OtherDb", "dbo", "Order.ts");
+            Directory.CreateDirectory(Path.GetDirectoryName(otherModelFile));
+            File.WriteAllText(otherModelFile, _marker + "\r\nexport interface Order {}\r\n");
+            var mine = Path.Combine(models, "api.ts");
+            File.WriteAllText(mine, "export const api = 1;\r\n");
+
+            var report = Sync(container, solution, false);
+            Assert.True(report.Success, report.ErrorMessage);
+
+            var schemaFolder = Path.Combine(models, container.Models[0].Name, "Coverage");
+            Assert.True(File.Exists(Path.Combine(schemaFolder, "Region.ts")));
+            Assert.Empty(Directory.GetDirectories(folder.Path, "*TypeScript*", SearchOption.AllDirectories));
+            Assert.True(File.Exists(otherModelFile));
+            Assert.True(File.Exists(mine));
+
+            var stale = Path.Combine(schemaFolder, "Gone.ts");
+            File.WriteAllText(stale, _marker + "\r\nexport interface Gone {}\r\n");
+            report = Sync(container, solution, false);
+            Assert.True(report.Success, report.ErrorMessage);
+            Assert.False(File.Exists(stale));
+            Assert.True(File.Exists(otherModelFile));
+
+            //turned off: this model's files go, the other model file's and the user's stay
+            container.CommonSettings.GenerateTypeScript = YesOrNo.No;
+            report = Sync(container, solution, false);
+            Assert.True(report.Success, report.ErrorMessage);
+            Assert.False(File.Exists(Path.Combine(schemaFolder, "Region.ts")));
+            Assert.True(File.Exists(otherModelFile));
+            Assert.True(File.Exists(mine));
+        }
+    }
+
+    //generate: the folder starts at the output folder
+    [Fact]
+    public void GenerateWritesTheTypeScriptInTheFolderSetFromTheOutputFolder()
+    {
+        using(var folder = new TestFolder())
+        {
+            var container = Fixtures.LoadCoverage();
+            container.CommonSettings.GenerateTypeScript = YesOrNo.Yes;
+            container.CommonSettings.TypeScriptFolder = "web\\models";
+
+            var output = folder.Combine("gen");
+            GenerationRunner.Run(container, new FolderProjectHost(output), NullProgressLog.Instance);
+
+            Assert.True(File.Exists(Path.Combine(output, "web", "models", container.Models[0].Name, "Coverage", "Region.ts")));
+            Assert.False(Directory.Exists(Path.Combine(output, "SFTest.TypeScript")));
+        }
+    }
+
     private static bool IsRegionTypeScript(SyncFileChange change)
     {
         return change.RelativePath.EndsWith("Region.ts", StringComparison.Ordinal);

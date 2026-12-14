@@ -35,7 +35,7 @@ internal static class ModelCommands
     /// </summary>
     public static int New(string[] args)
     {
-        var valueOptions = Join(ConnectionOptions, new[] { "--objects", "--root-namespace", "--dependencies-folder", "--indent", "--root-namespace-in-project-names" });
+        var valueOptions = Join(Join(ConnectionOptions, new[] { "--objects", "--root-namespace", "--dependencies-folder", "--indent", "--root-namespace-in-project-names" }), FileCommands.OutputOptions);
         var parsed = CommandArgs.Parse(args, 2, 2, new[] { "--all", Output.JsonFlag }, valueOptions);
         if(parsed.Error != null)
             return Program.ArgumentError(parsed.Error);
@@ -60,6 +60,10 @@ internal static class ModelCommands
             return Program.ArgumentError(MissingRootNamespace);
 
         var container = ModelBuilder.CreateContainer(rootNamespace, parsed.Value("--dependencies-folder") ?? "Dependencies", indent, useRootNamespace);
+        var outputProblem = FileCommands.ApplyOutputSettings(container.CommonSettings, parsed);
+        if(outputProblem != null)
+            return outputProblem.Value;
+
         return AddModel(container, modelFile, parsed);
     }
 
@@ -435,7 +439,7 @@ internal static class ModelCommands
         return result;
     }
 
-    private static string[] Join(string[] first, string[] second)
+    internal static string[] Join(string[] first, string[] second)
     {
         var result = new string[first.Length + second.Length];
         first.CopyTo(result, 0);

@@ -22,6 +22,12 @@ public interface IProjectHost
     string GetFolder(string folderName);
 
     /// <summary>
+    /// A path the settings give relative to the solution's folder (the TypeScript folder): from the solution's folder,
+    /// or the output folder when there is no solution. An absolute path stays as it is. Nothing is created.
+    /// </summary>
+    string GetPath(string relativePath);
+
+    /// <summary>
     /// Makes sure the references between the model's projects and the common projects exist.
     /// </summary>
     void PrepareReferences(ModelContainer modelContainer, Model model);

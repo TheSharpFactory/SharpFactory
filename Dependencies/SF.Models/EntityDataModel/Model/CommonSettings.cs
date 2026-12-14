@@ -15,6 +15,7 @@ public sealed class CommonSettings : ModelBase
     private YesOrNo _enableSystemTextJson = YesOrNo.No;
     private YesOrNo _optimizeJson = YesOrNo.No;
     private YesOrNo _generateTypeScript = YesOrNo.No;
+    private string _typeScriptFolder;//null when not set: model files without one stay as they are
 
     //its default is Yes (1): No (0) must be written too, or it reads back as Yes
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -138,7 +139,7 @@ public sealed class CommonSettings : ModelBase
     }
 
     /// <summary>
-    /// Generate TypeScript: a folder beside the projects with a TypeScript interface for each table and view, a mirror of
+    /// Generate TypeScript: a folder (TypeScriptFolder, or one beside the projects) with a TypeScript interface for each table and view, a mirror of
     /// the Entities project (with converters from and to Optimize JSON's short names when that is on)
     /// </summary>
     public YesOrNo GenerateTypeScript
@@ -157,6 +158,26 @@ public sealed class CommonSettings : ModelBase
         }
     }
 
+    /// <summary>
+    /// TypeScript Folder: where Generate TypeScript writes its files, relative to the solution's folder like the
+    /// dependencies folder ("web/src/models"). Null or empty: a folder named like a project beside the projects
+    /// </summary>
+    public string TypeScriptFolder
+    {
+        get
+        {
+            return _typeScriptFolder;
+        }
+        set
+        {
+            if(_typeScriptFolder != value)
+            {
+                _typeScriptFolder = value;
+                OnPropertyChanged(nameof(TypeScriptFolder));
+            }
+        }
+    }
+
     public CommonSettings Clone()
     {
         var result = new CommonSettings
@@ -169,6 +190,7 @@ public sealed class CommonSettings : ModelBase
             EnableSystemTextJson = _enableSystemTextJson,
             OptimizeJson = _optimizeJson,
             GenerateTypeScript = _generateTypeScript,
+            TypeScriptFolder = _typeScriptFolder,
         };
         return result;
     }
