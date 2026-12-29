@@ -98,6 +98,7 @@ public sealed class SqliteRuntimeTests
         "view StoreRegions",
         "view StoreRegions, Top async",
         "view EmployeeDirectory",
+        "writers at the same time, sync and async",
     };
 
     /// <summary>

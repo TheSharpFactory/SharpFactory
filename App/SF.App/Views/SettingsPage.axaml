@@ -55,7 +55,7 @@
             <StackPanel Margin="28,0,0,0" IsEnabled="{Binding GenerateTypeScript}">
               <TextBlock Classes="label" Text="TypeScript folder" />
               <TextBox Name="TypeScriptFolderBox" Text="{Binding Settings.TypeScriptFolder}" MaxWidth="480" HorizontalAlignment="Stretch"
-                       Watermark="web/src/models" />
+                       PlaceholderText="web/src/models" />
               <TextBlock Classes="subtle" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
                          Text="Where the files go, from the solution's folder like the dependencies folder. Empty: a folder beside the projects." />
             </StackPanel>

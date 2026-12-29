@@ -35,7 +35,7 @@ public static partial class Database
 
             var paramsForWhere = Parameters.Compose(entityInfo, where, null);
 
-            return SqlExecute.NonQuery(modelId, entityInfo.DbFQName, query, paramsForWhere, FinishBehavior.DisposeCommand);
+            return SqlExecute.WriteNonQuery(modelId, entityInfo.DbFQName, query, paramsForWhere, FinishBehavior.DisposeCommand);
         }
         internal static Task<int> ExecuteAsync(int modelId, int entityId, List<IQueryFilter> where)
         {
@@ -45,7 +45,7 @@ public static partial class Database
 
             var paramsForWhere = Parameters.Compose(entityInfo, where, null);
 
-            return SqlExecute.NonQueryAsync(modelId, entityInfo.DbFQName, query, paramsForWhere, FinishBehavior.DisposeCommand);
+            return SqlExecute.WriteNonQueryAsync(modelId, entityInfo.DbFQName, query, paramsForWhere, FinishBehavior.DisposeCommand);
         }
 
         private static readonly SpanAction<char, StatementText> _writeDelete = WriteDeleteInto;

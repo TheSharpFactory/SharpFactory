@@ -123,6 +123,12 @@ instead of creating an empty database:
 Database.RegisterModelConnectionString(RepoLookup.ModelId.AppDb, "Data Source=C:\\data\\shop.db;Mode=ReadWrite");
 ```
 
+Always turn on WAL: run `PRAGMA journal_mode = WAL;` once on the database file (SQLite saves it in the file, so
+every later connection uses it). Without it a read blocks other connections' commits, and a write that commits during
+a read fails with "database is locked" (an insert or an update at once, a delete after the command timeout); in WAL
+readers and the writer never block each other. The generated
+code lets inserts, updates and deletes in one at a time, in turn.
+
 The command line `update` and `info` work on SQLite model files too.
 
 ## Questions, ideas and bugs

@@ -29,6 +29,10 @@ internal static class Program
     //the employees of the filter cases start with "sf-emp " (with the space), the single-row ones with "sf-emp-single"
     private const string _employeeMarker = "sf-emp";
     private const string _warehouseMarker = "sf-wh";
+    //the rows of the writers-at-the-same-time case: "sf-wh-" so the navigation cases ("sf-wh " with the space) never see them
+    private const string _writersMarker = "sf-wh-writers";
+    private const int _writerCount = 8;
+    private const int _writesPerWriter = 10;
     //the AllTypes rows: the all-types round trip and the date rows
     private const string _typesMarker = "sf-types";
     private const string _dateMarker = "sf-date";
@@ -92,6 +96,7 @@ internal static class Program
         await RunOrderAndPagingAsync(container);
         await RunNavPropsAsync(container);
         await RunViewsAsync(container);
+        await RunWritersAtOnceAsync(connectionString);
     }
 
     #region Inserts
@@ -987,6 +992,73 @@ internal static class Program
     #endregion
 
     #region Checks and helpers
+
+    #region Writers at the same time
+
+    //half the writers sync on their own threads, half async: every insert, update and delete goes through. In WAL, as
+    //an application with writers at once runs it: with the rollback journal a read (Update reads the row first) blocks
+    //another connection's commit, and that fails at once whatever the writers do
+    private static async Task RunWritersAtOnceAsync(string connectionString)
+    {
+        Execute(connectionString, "PRAGMA journal_mode = WAL;");
+        var tasks = new List<Task>();
+        for(var w = 0; w < _writerCount; w++)
+        {
+            var writer = w;
+            if(writer % 2 == 0)
+                tasks.Add(Task.Factory.StartNew(() => WriteRows(writer), TaskCreationOptions.LongRunning));
+            else
+                tasks.Add(Task.Run(() => WriteRowsAsync(writer)));
+        }
+
+        await Task.WhenAll(tasks);
+
+        //each writer deletes every second row it added, and renames the rest
+        var rows = new RepositoryContainer().TestDb.Main.Warehouse.ToList(new Query<WarehouseProperty>().BeginPredicate().Where(WarehouseProperty.Name).StartsWith(_writersMarker).EndPredicate());
+        CheckCount("writers at the same time, the rows left", CountRows(rows), _writerCount * _writesPerWriter / 2);
+        foreach(var row in rows)
+        {
+            if(!row.Name.EndsWith(" changed", StringComparison.Ordinal))
+                throw new InvalidOperationException($"writers at the same time: {row.Name} was not updated");
+        }
+
+        Pass("writers at the same time, sync and async");
+    }
+
+    private static void WriteRows(int writer)
+    {
+        var schema = new RepositoryContainer().TestDb.Main;
+        for(var i = 0; i < _writesPerWriter; i++)
+        {
+            var row = new Warehouse { Name = ComposeWriterName(writer, i) };
+            schema.Warehouse.Create(row);
+            row.Name += " changed";
+            schema.Warehouse.Update(row);
+            if(i % 2 == 1)
+                schema.Warehouse.DeleteByPK(row.Id);
+        }
+    }
+
+    private static async Task WriteRowsAsync(int writer)
+    {
+        var schema = new RepositoryContainer().TestDb.Main;
+        for(var i = 0; i < _writesPerWriter; i++)
+        {
+            var row = new Warehouse { Name = ComposeWriterName(writer, i) };
+            await schema.Warehouse.CreateAsync(row);
+            row.Name += " changed";
+            await schema.Warehouse.UpdateAsync(row);
+            if(i % 2 == 1)
+                await schema.Warehouse.DeleteByPKAsync(row.Id);
+        }
+    }
+
+    private static string ComposeWriterName(int writer, int row)
+    {
+        return _writersMarker + " " + writer.ToString(CultureInfo.InvariantCulture) + "-" + row.ToString(CultureInfo.InvariantCulture);
+    }
+
+    #endregion
 
     private static void Pass(string name)
     {

@@ -71,7 +71,7 @@ public static partial class Database
                     finalParams.Add(paramsForWhere[i]);
             }
 
-            SqlExecute.Reader(modelId, entityInfo.DbFQName, b.ToString(), finalParams.ToArray(), materializer, FinishBehavior.Cancel);
+            SqlExecute.WriteReader(modelId, entityInfo.DbFQName, b.ToString(), finalParams.ToArray(), materializer, FinishBehavior.Cancel);
         }
         internal static async Task<bool> ExecuteAsync(List<EntityQuery> batchEntries, Action<SqlDataReader> materializer)
         {
@@ -111,7 +111,7 @@ public static partial class Database
                     finalParams.Add(paramsForWhere[i]);
             }
 
-            return await SqlExecute.ReaderAsync(modelId, entityInfo.DbFQName, b.ToString(), finalParams.ToArray(), materializer, FinishBehavior.Cancel);
+            return await SqlExecute.WriteReaderAsync(modelId, entityInfo.DbFQName, b.ToString(), finalParams.ToArray(), materializer, FinishBehavior.Cancel);
         }
 
         //internal static void Execute(int modelId, int entityId, List<IQueryFilter> valuesToSet, List<IQueryFilter> where, Action<SqlDataReader> materializer)

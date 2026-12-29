@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlTypes;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 #endregion
@@ -31,6 +32,8 @@ public static partial class Database
         DisposeCommand,
     }
     private static readonly Dictionary<int, string> _conStrings = new Dictionary<int, string>();
+    //one writer at a time per model: SQLite makes waiting writers sleep and retry, so without this some wait for seconds
+    private static readonly Dictionary<int, SemaphoreSlim> _writeGates = new Dictionary<int, SemaphoreSlim>();
     private static bool _logEnabled;
 
     /// <summary>
@@ -106,15 +109,31 @@ public static partial class Database
     {
         if(!_conStrings.TryAdd(modelId, connectionString))
             throw new ArgumentException($"A connection string for model with id {modelId} already exists");
+
+        _writeGates.Add(modelId, new SemaphoreSlim(1, 1));
     }
 
     //the model's connection string, or an error that says how to register it (a missing key would only say "key not found")
     private static string ConnectionString(int modelId)
     {
         if(!_conStrings.TryGetValue(modelId, out var connectionString))
-            throw new InvalidOperationException($"No connection string is registered for the model with id {modelId}. Call Database.RegisterModelConnectionString with that model's RepoLookup.ModelId and its connection string once, when the application starts, before the first query.");
+            throw NotRegistered(modelId);
 
         return connectionString;
+    }
+
+    //the model's write gate: inserts, updates and deletes wait here for their turn instead of in SQLite's sleep-and-retry
+    private static SemaphoreSlim WriteGate(int modelId)
+    {
+        if(!_writeGates.TryGetValue(modelId, out var gate))
+            throw NotRegistered(modelId);
+
+        return gate;
+    }
+
+    private static InvalidOperationException NotRegistered(int modelId)
+    {
+        return new InvalidOperationException($"No connection string is registered for the model with id {modelId}. Call Database.RegisterModelConnectionString with that model's RepoLookup.ModelId and its connection string once, when the application starts, before the first query.");
     }
 
     internal static DateTime GetStoreDateTime(int modelId)
@@ -625,6 +644,62 @@ public static partial class Database
             finally
             {
                 DisposeSqlObjects(con, cmd, null, queryType);
+            }
+        }
+
+        //Reader for inserts and updates: one writer at a time per model
+        internal static void WriteReader(int modelId, string dbFQName, string query, SqlParameter[] param, Action<SqlDataReader> materializer, FinishBehavior queryType)
+        {
+            var gate = WriteGate(modelId);
+            gate.Wait();
+            try
+            {
+                Reader(modelId, dbFQName, query, param, materializer, queryType);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+        internal static async Task<bool> WriteReaderAsync(int modelId, string dbFQName, string query, SqlParameter[] param, Action<SqlDataReader> materializer, FinishBehavior queryType)
+        {
+            var gate = WriteGate(modelId);
+            await gate.WaitAsync();
+            try
+            {
+                return await ReaderAsync(modelId, dbFQName, query, param, materializer, queryType);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        //NonQuery for deletes: one writer at a time per model
+        internal static int WriteNonQuery(int modelId, string table, string query, SqlParameter[] param, FinishBehavior queryType)
+        {
+            var gate = WriteGate(modelId);
+            gate.Wait();
+            try
+            {
+                return NonQuery(modelId, table, query, param, queryType);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+        internal static async Task<int> WriteNonQueryAsync(int modelId, string table, string query, SqlParameter[] param, FinishBehavior queryType)
+        {
+            var gate = WriteGate(modelId);
+            await gate.WaitAsync();
+            try
+            {
+                return await NonQueryAsync(modelId, table, query, param, queryType);
+            }
+            finally
+            {
+                gate.Release();
             }
         }
 

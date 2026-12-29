@@ -5,6 +5,41 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### SQLite write gate (SF-255)
+
+Changes
+- SQLite writers waited unfairly, even with WAL (the user, 2026-12-29). Cause, from the SQLite source: one writer
+  at a time (`walLockExclusive(WAL_WRITE_LOCK)`), the lock is tried without waiting (`LockFileEx` with
+  `LOCKFILE_FAIL_IMMEDIATELY` on Windows, `F_SETLK` on unix; blocking locks need `SQLITE_ENABLE_SETLK_TIMEOUT`,
+  which the NuGet builds 3.53.4 and 3.55.0 do not have), and a waiting writer sleeps and retries: SQLite's busy
+  handler 1 to 100 ms, Microsoft.Data.Sqlite's own loop `Thread.Sleep(150)`. No queue: a writer that comes back
+  right after its commit, or a newcomer, gets the lock before one that is asleep. Measured with 8 writers: one got
+  98% of the commits and the others waited over 10 s. No newer SQLite release changes this.
+- The generated SQLite `Database` class has a `SemaphoreSlim(1, 1)` per model, created in
+  `RegisterModelConnectionString` beside the connection string and read like it (no lock: the registry does not
+  change after startup). `SqlExecute.WriteReader`/`WriteReaderAsync` (inserts and updates) and
+  `WriteNonQuery`/`WriteNonQueryAsync` (deletes) take it with `Wait`/`WaitAsync` just before the statement runs
+  and release it in `finally`. Selects do not take it. A write before the connection string is registered gets the
+  same "register it" error as a query.
+- The SQL Server templates are unchanged (the SQL Server golden hashes still match).
+- README: SQLite section says always turn on WAL (`PRAGMA journal_mode = WAL;` once on the file) and why (the user,
+  2026-12-29).
+- The Settings page's TypeScript folder box uses `PlaceholderText` (the obsolete `Watermark` was a build warning).
+
+Tests
+- The SQLite runner adds "writers at the same time, sync and async": 8 writers, half sync on their own threads and
+  half async, each insert, update and delete 10 Warehouse rows at once, in WAL; every row is there and updated. In
+  WAL because with the rollback journal a read blocks another connection's commit and the commit fails at once
+  (`Update(entity)` reads the row first, outside the gate): the same with and without the gate.
+- Measured outside the repo (8 writers, 10 s, WAL, Microsoft.Data.Sqlite 11.0.1): inserts only, before 4 writers got
+  1 insert each and waited over 10 s, after every writer got 10 to 14% with at most 359 ms, about the same number of
+  inserts; insert, update and delete, before 4 writers got 1 loop each, after 12 to 13% each with at most 145 ms and
+  19% more loops.
+
+---
+
 ## 1.2.4.3 — 2026-12-14
 
 ### TypeScript folder (SF-254)

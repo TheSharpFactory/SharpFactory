@@ -55,7 +55,7 @@ public static partial class Database
                 paramList.Add(valToSetParam[i]);
             }
 
-            SqlExecute.Reader(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
+            SqlExecute.WriteReader(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
         }
         internal static void Execute(int modelId, int entityId, List<IQueryFilter> valuesToSet, List<IQueryFilter> keys, Action<SqlDataReader> materializer)
         {
@@ -70,7 +70,7 @@ public static partial class Database
                 paramList.Add(valToSetParam[i]);
             }
 
-            SqlExecute.Reader(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
+            SqlExecute.WriteReader(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
 
         }
 
@@ -91,7 +91,7 @@ public static partial class Database
                 paramList.Add(valToSetParam[i]);
             }
 
-            return await SqlExecute.ReaderAsync(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
+            return await SqlExecute.WriteReaderAsync(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
         }
         internal static async Task<bool> ExecuteAsync(int modelId, int entityId, List<IQueryFilter> valuesToSet, List<IQueryFilter> keys, Action<SqlDataReader> materializer)
         {
@@ -106,7 +106,7 @@ public static partial class Database
                 paramList.Add(valToSetParam[i]);
             }
 
-            return await SqlExecute.ReaderAsync(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
+            return await SqlExecute.WriteReaderAsync(modelId, entityInfo.DbFQName, query, paramList.ToArray(), materializer, FinishBehavior.Cancel);
         }
 
         private const string _insertReturning = " RETURNING ";

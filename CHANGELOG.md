@@ -3,6 +3,18 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **SQLite writers take turns.** SQLite has no queue for writers: a writer that finds the database locked sleeps
+  and tries again, so whoever tries at the right moment wins and some writers waited for seconds while others got
+  in again and again. The generated SQLite code now has one gate per model: inserts, updates and deletes wait for
+  it (sync or async) just before they reach the database, so they go one at a time and none is left behind. SQL
+  Server code is unchanged.
+
+---
+
 ## 1.2.4.3 — 2026-12-14
 
 ### Changes
