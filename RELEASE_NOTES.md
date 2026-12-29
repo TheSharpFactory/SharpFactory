@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.4 — 2026-12-29
 
 ### SQLite write gate (SF-255)
 
