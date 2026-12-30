@@ -5,6 +5,32 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### SQLite list insert in one transaction (SF-256)
+
+Changes
+- Inserting a list was slow on SQLite (the user, 2026-12-30). `Create(list)` looped over `Create(entity)`: one
+  connection and one commit per row, and with SQLite's default `synchronous = FULL` every commit waits for the
+  disk flush. Measured with plain Microsoft.Data.Sqlite, 1000 inserts on one connection: 2.2–3.5 s committing each
+  (WAL), 20 ms with the flush off, 13 ms in one transaction; rollback journal 7.7–8.2 s, 0.5 s, 17–110 ms. The
+  time is the commit, not the insert.
+- SQLite only. `SqlExecute.WriteReaders`/`WriteReadersAsync` in the SQLite `Database` class take the write gate
+  once, open one connection, `BeginTransaction()` (`BEGIN IMMEDIATE`), run each statement as its own command with
+  its own reader and materializer, and commit; anything that throws disposes the transaction, which rolls it back.
+  `Database.Insert(List<EntityQuery>, ...)`/`InsertAsync` build each row's statement and parameters with the same
+  code as the single insert (`InsertQuery.ComposeRow`), so each row's SQL is unchanged.
+- The SQLite `RepositoryBase`: `Create(list)`/`CreateAsync(list)` call `ComposeInsertQueries` (one `EntityQuery`
+  per entity, as `InsertEntity` builds it), make one `Database.Insert` call and `MergeInserted` each returned row
+  into its entity. A null entity in the list throws before anything is written; a failing row throws and leaves
+  none of the list (before, the rows ahead of it stayed). An empty list does nothing.
+- Measured through the generated code, 1000 inserts: one by one 2.3–2.8 s, one transaction 25–35 ms (WAL);
+  8.3–9.5 s and 30–36 ms (rollback journal).
+- Tests: the SQLite runner checks that every entity of a list gets its own Id, an async list, and that a list whose
+  last row repeats a key throws and keeps none of its rows. The SQL Server templates are unchanged.
+
+---
+
 ## 1.2.4.4 — 2026-12-29
 
 ### SQLite write gate (SF-255)

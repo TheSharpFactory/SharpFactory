@@ -65,6 +65,8 @@ internal static class RepoMethodNames
     public static string BuildEntityTree { get; } = "BuildEntityTree";
     public static string ComposeKeys { get; } = "ComposeKeys";
     public static string ComposeInsertPredicate { get; } = "ComposeInsertPredicate";
+    public static string ComposeInsertQueries { get; } = "ComposeInsertQueries";
+    public static string MergeInserted { get; } = "MergeInserted";
     public static string GetChanges { get; } = "GetChanges";
     public static string Merge { get; } = "Merge";
     public static string BuildObjectGraph { get; } = "BuildObjectGraph";

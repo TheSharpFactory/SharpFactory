@@ -94,8 +94,9 @@ public static partial class RepoGenerator
             GenerateReadableNoNavProps(typeNamespace);
             GenerateReadableWithNavProps(typeNamespace);
 
-            GenerateWritable(typeNamespace, false);
-            GenerateWritable(typeNamespace, true);
+            var isSqlite = Common.IsSqlite(modelContainer);
+            GenerateWritable(typeNamespace, false, isSqlite);
+            GenerateWritable(typeNamespace, true, isSqlite);
 
             StoredProcBaseClass.Generate(typeNamespace);
 
@@ -280,7 +281,7 @@ public static partial class RepoGenerator
             CSharpFile.CloseType();
         }
 
-        private static void GenerateWritable(string typeNamespace, bool withNavProps)
+        private static void GenerateWritable(string typeNamespace, bool withNavProps, bool isSqlite)
         {
             var genericEntity = Common.Names.GenericEntity;
 
@@ -318,17 +319,17 @@ public static partial class RepoGenerator
 
             CSharpFile.OpenClass(type);
 
-            InsertMethods.Generate();
+            InsertMethods.Generate(isSqlite);
             UpdateMethods.Generate();
             UpdateOrCreateMethods.Generate();
             DeleteMethods.Generate();
 
-            GenerateWritableStoreQueries();
+            GenerateWritableStoreQueries(isSqlite);
 
             CSharpFile.CloseType();
         }
 
-        private static void GenerateWritableStoreQueries()
+        private static void GenerateWritableStoreQueries(bool isSqlite)
         {
             CSharpFile.OpenRegion("Store Queries");
             StoreQueries.GenerateDeleteAny(false);
@@ -351,6 +352,12 @@ public static partial class RepoGenerator
 
             StoreQueries.GenerateInsert(false);
             StoreQueries.GenerateInsert(true);
+
+            if(isSqlite)
+            {//SQLite inserts a list in one transaction: these build the inserts and merge back the rows
+                StoreQueries.GenerateComposeInsertQueries();
+                StoreQueries.GenerateMergeInserted();
+            }
 
             CSharpFile.CloseRegion();
         }
@@ -588,7 +595,7 @@ public static partial class RepoGenerator
 
         internal static class InsertMethods
         {
-            public static void Generate()
+            public static void Generate(bool isSqlite)
             {
                 CSharpFile.OpenRegion("Create");
                 RepoMethodSignatures.CreateMethods.GenerateGenericCreate(false, false, false);
@@ -606,7 +613,54 @@ public static partial class RepoGenerator
                 CSharpFile.CloseRegion();
 
                 //Create List
-                GenerateCreateList();
+                if(isSqlite)
+                    GenerateCreateListInOneTransaction();
+                else
+                    GenerateCreateList();
+            }
+
+            /// <summary>
+            /// SQLite: every insert of the list runs in one transaction, so the list commits once instead of once per row.
+            /// </summary>
+            private static void GenerateCreateListInOneTransaction()
+            {
+                var entityCollection = "entities";
+
+                CSharpFile.OpenRegion("Create List");
+
+                RepoMethodSignatures.CreateMethods.GenerateGenericCreateList(false, false);
+                CSharpFile.OpenBlock();
+                GenerateCreateListBody(false, entityCollection);
+                CSharpFile.CloseBlock();
+
+                RepoMethodSignatures.CreateMethods.GenerateGenericCreateList(true, false);
+                CSharpFile.OpenBlock();
+                GenerateCreateListBody(true, entityCollection);
+                CSharpFile.Return("true");
+                CSharpFile.CloseBlock();
+
+                CSharpFile.CloseRegion();
+            }
+
+            private static void GenerateCreateListBody(bool isAsync, string entityCollection)
+            {
+                var asyncSuffix = isAsync ? "Async" : "";
+                var await = isAsync ? "await " : "";
+
+                CSharpFile.If($"{entityCollection} == null");
+                CSharpFile.LineIndented($"throw new ArgumentNullException(nameof({entityCollection}), \"The {entityCollection} parameter cannot be null. Failed to create list.\")");
+
+                CSharpFile.If($"{entityCollection}.Count == 0");
+                if(isAsync)
+                    CSharpFile.ReturnIndented("true");
+                else
+                    CSharpFile.ReturnIndented();
+
+                CSharpFile.Line($"var entityQueries = {RepoMethodNames.ComposeInsertQueries}({entityCollection})");
+                CSharpFile.Line($"var resultSets = new object[{entityCollection}.Count][]");
+                CSharpFile.Line($"Action<SqlDataReader, int> materialize = (r, i) => {{ resultSets[i] = new object[1]; {RepoMethodNames.MaterializeResult}(r, {RepoMethodNames.MaterializeEntity}, resultSets[i], listCapacity: 1); }}");
+                CSharpFile.Line($"{await}{SqlEngineName}.{RepoMethodNames.DatabaseInsert}{asyncSuffix}(entityQueries, materialize)");
+                CSharpFile.Line($"{RepoMethodNames.MergeInserted}({entityCollection}, resultSets)");
             }
 
             private static void GenerateCreateList()
@@ -1163,6 +1217,75 @@ public static partial class RepoGenerator
                 CSharpFile.ReturnIndented("false");
                 CSharpFile.Line($"{RepoMethodNames.Merge}(result[0], entity)");
                 CSharpFile.Return("true");
+                CSharpFile.CloseBlock();
+            }
+
+            /// <summary>
+            /// SQLite: one EntityQuery per entity, built the same way InsertEntity builds it.
+            /// </summary>
+            public static void GenerateComposeInsertQueries()
+            {
+                var genericEntity = Common.Names.GenericEntity;
+                var entityQuery = Common.Names.RepositoryEntityQuery;
+
+                var method = new MethodDeclaration
+                {
+                    Name = RepoMethodNames.ComposeInsertQueries,
+                    ReturnType = new TypeInfo(entityQuery, isList: true),
+                    AccessModifier = AccessModifiers.Private,
+                    Parameters = new List<MethodParameter>
+                    {
+                      new MethodParameter { Name = "entities", ParamType = $"List<{genericEntity}>" },
+                    }
+                };
+
+                CSharpFile.DeclareMethod(method);
+                CSharpFile.OpenBlock();
+                CSharpFile.Line($"var entityQueries = new List<{entityQuery}>(entities.Count)");
+                CSharpFile.ForEach("entity", "entities");
+                CSharpFile.OpenBlock();
+                CSharpFile.If("entity == null");
+                CSharpFile.LineIndented($"throw new ArgumentNullException(nameof(entities), $\"The entities list cannot contain a null {{typeof({genericEntity}).FullName}}. Failed to create list.\")");
+                CSharpFile.Line($"var entityQuery = new {entityQuery}()");
+                CSharpFile.Line($"entityQuery.ModelId = {ModelIdField}");
+                CSharpFile.Line($"entityQuery.EntityId = {EntityIdField}");
+                CSharpFile.Line($"entityQuery.Changes = {RepoMethodNames.ComposeInsertPredicate}(entity)");
+                CSharpFile.If(HasTriggersField);
+                CSharpFile.LineIndented($"entityQuery.Where = {RepoMethodNames.ComposeKeys}(entity)");
+                CSharpFile.Line("entityQueries.Add(entityQuery)");
+                CSharpFile.CloseBlock();
+                CSharpFile.Return("entityQueries");
+                CSharpFile.CloseBlock();
+            }
+
+            /// <summary>
+            /// SQLite: merges each inserted row back into its entity, the same way InsertEntity does for one.
+            /// </summary>
+            public static void GenerateMergeInserted()
+            {
+                var genericEntity = Common.Names.GenericEntity;
+
+                var method = new MethodDeclaration
+                {
+                    Name = RepoMethodNames.MergeInserted,
+                    ReturnType = TypeInfo.Void,
+                    AccessModifier = AccessModifiers.Private,
+                    Parameters = new List<MethodParameter>
+                    {
+                      new MethodParameter { Name = "entities", ParamType = $"List<{genericEntity}>" },
+                      new MethodParameter { Name = "resultSets", ParamType = "object[][]" },
+                    }
+                };
+
+                CSharpFile.DeclareMethod(method);
+                CSharpFile.OpenBlock();
+                CSharpFile.For("var i = 0", "i < entities.Count", "i++");
+                CSharpFile.OpenBlock();
+                CSharpFile.Line($"var result = {RepoMethodNames.BuildEntityTree}(resultSets[i])");
+                CSharpFile.If("!(result?.Count > 0) || result[0] == null");
+                CSharpFile.LineIndented("throw new InvalidOperationException(\"Failed to create one or more entities.\")");
+                CSharpFile.Line($"{RepoMethodNames.Merge}(result[0], entities[i])");
+                CSharpFile.CloseBlock();
                 CSharpFile.CloseBlock();
             }
 

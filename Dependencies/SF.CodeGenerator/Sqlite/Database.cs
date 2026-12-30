@@ -703,6 +703,99 @@ public static partial class Database
             }
         }
 
+        //Readers for a list of inserts: one turn through the gate, one connection, one transaction for all of them
+        internal static void WriteReaders(int modelId, string dbFQName, string[] queries, SqlParameter[][] param, Action<SqlDataReader, int> materializer)
+        {
+            var gate = WriteGate(modelId);
+            gate.Wait();
+            SqlConnection con = null;
+            SqliteTransaction tran = null;
+            try
+            {
+                con = new SqlConnection(ConnectionString(modelId));
+                con.Open();
+                tran = con.BeginTransaction();
+
+                for(var i = 0; i < queries.Length; i++)
+                {
+                    if(LogEnabled)
+                        Logger(dbFQName, queries[i]);
+
+                    var cmd = new SqlCommand(queries[i], con, tran);
+                    SqlDataReader reader = null;
+                    try
+                    {
+                        if(param[i] != null)
+                            cmd.Parameters.AddRange(param[i]);
+                        reader = cmd.ExecuteReader(CommandBehavior.SequentialAccess);
+                        materializer.Invoke(reader, i);
+                    }
+                    finally
+                    {
+                        if(reader != null)
+                            reader.Dispose();
+                        cmd.Dispose();
+                    }
+                }
+
+                tran.Commit();
+            }
+            finally
+            {
+                if(tran != null)
+                    tran.Dispose();
+                if(con != null)
+                    con.Dispose();
+                gate.Release();
+            }
+        }
+        internal static async Task<bool> WriteReadersAsync(int modelId, string dbFQName, string[] queries, SqlParameter[][] param, Action<SqlDataReader, int> materializer)
+        {
+            var gate = WriteGate(modelId);
+            await gate.WaitAsync();
+            SqlConnection con = null;
+            SqliteTransaction tran = null;
+            try
+            {
+                con = new SqlConnection(ConnectionString(modelId));
+                await con.OpenAsync();
+                tran = con.BeginTransaction();
+
+                for(var i = 0; i < queries.Length; i++)
+                {
+                    if(LogEnabled)
+                        Logger(dbFQName, queries[i]);
+
+                    var cmd = new SqlCommand(queries[i], con, tran);
+                    SqlDataReader reader = null;
+                    try
+                    {
+                        if(param[i] != null)
+                            cmd.Parameters.AddRange(param[i]);
+                        reader = await cmd.ExecuteReaderAsync(CommandBehavior.SequentialAccess);
+                        materializer.Invoke(reader, i);
+                    }
+                    finally
+                    {
+                        if(reader != null)
+                            reader.Dispose();
+                        cmd.Dispose();
+                    }
+                }
+
+                await tran.CommitAsync();
+                return true;
+            }
+            finally
+            {
+                if(tran != null)
+                    tran.Dispose();
+                if(con != null)
+                    con.Dispose();
+                gate.Release();
+            }
+        }
+
         internal static TScalarResult Scalar<TScalarResult>(int modelId, string table, string query, SqlParameter[] param, FinishBehavior queryType, CommandType cmdType = CommandType.Text)
         {
             SqlConnection con = null;

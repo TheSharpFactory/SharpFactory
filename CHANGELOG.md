@@ -3,6 +3,18 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Changes
+
+- **SQLite inserts a list in one transaction.** `Create(list)` and `CreateAsync(list)` used to insert row by row,
+  and every row was its own commit, which waits for the disk. They now insert the whole list in one transaction,
+  with one commit at the end: 1000 rows went from about 2.5 s to 30 ms with WAL, and from about 9 s to 35 ms with
+  the rollback journal. Every entity still gets its own values back (its Id, defaults). If a row fails, none of
+  the list is kept. SQL Server code is unchanged.
+
+---
+
 ## 1.2.4.4 — 2026-12-29
 
 ### Changes

@@ -172,6 +172,54 @@ internal static class Program
         CheckCount("insert a list, Stores", CountRows(schema.Store.ToList(FindStores(_country))), _regionCount * _storesPerRegion);
         Pass("insert a list, Region and Store");
 
+        //the list runs in one transaction and every row comes back to its own entity
+        foreach(var listed in stores)
+        {
+            var back = schema.Store.ByPK(listed.Id);
+            if(back == null || !string.Equals(back.Name, listed.Name, StringComparison.Ordinal))
+                throw new InvalidOperationException($"insert a list: {listed.Name} got Id {listed.Id}, which is not its row");
+        }
+
+        Pass("insert a list, every entity gets its own Id");
+
+        var asyncList = new List<Region>
+        {
+            new Region { CountryCode = _singleCountry, RegionCode = "L01", Name = "Single L01" },
+            new Region { CountryCode = _singleCountry, RegionCode = "L02", Name = "Single L02" }
+        };
+        if(!await schema.Region.CreateAsync(asyncList))
+            throw new InvalidOperationException("insert a list async: CreateAsync returned false");
+
+        if(await schema.Region.ByPKAsync(_singleCountry, "L01") == null || await schema.Region.ByPKAsync(_singleCountry, "L02") == null)
+            throw new InvalidOperationException("insert a list async: the rows are not there");
+
+        Pass("insert a list async, Region");
+
+        //the last row repeats C01's key: the list fails and none of it stays
+        var failing = new List<Region>
+        {
+            new Region { CountryCode = _singleCountry, RegionCode = "L03", Name = "Single L03" },
+            new Region { CountryCode = _singleCountry, RegionCode = "L04", Name = "Single L04" },
+            new Region { CountryCode = _singleCountry, RegionCode = "C01", Name = "Single C01 again" }
+        };
+        var threw = false;
+        try
+        {
+            schema.Region.Create(failing);
+        }
+        catch(SqliteException)
+        {
+            threw = true;
+        }
+
+        if(!threw)
+            throw new InvalidOperationException("insert a list with a repeated key: no error");
+
+        if(schema.Region.ByPK(_singleCountry, "L03") != null || schema.Region.ByPK(_singleCountry, "L04") != null)
+            throw new InvalidOperationException("insert a list with a repeated key: the rows before it were kept");
+
+        Pass("insert a list, a failing row leaves none of the list");
+
         //two foreign keys to one table
         var from = new Warehouse { Name = _warehouseMarker + " from" };
         var to = new Warehouse { Name = _warehouseMarker + " to" };

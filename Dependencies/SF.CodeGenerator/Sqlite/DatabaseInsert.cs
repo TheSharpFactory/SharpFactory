@@ -36,8 +36,60 @@ public static partial class Database
             return InsertQuery.ExecuteAsync(entityQuery.ModelId, entityQuery.EntityId, entityQuery.Changes, materializer);
     }
 
+    internal static void Insert(List<EntityQuery> entityQueries, Action<SqlDataReader, int> materializer)
+    {
+        var entityInfo = RepoLookup.Entities[entityQueries[0].EntityId];
+        var queries = new string[entityQueries.Count];
+        var param = new SqlParameter[entityQueries.Count][];
+
+        for(var i = 0; i < queries.Length; i++)
+            queries[i] = InsertQuery.ComposeRow(entityQueries[i], param, i);
+
+        SqlExecute.WriteReaders(entityQueries[0].ModelId, entityInfo.DbFQName, queries, param, materializer);
+    }
+    internal static Task<bool> InsertAsync(List<EntityQuery> entityQueries, Action<SqlDataReader, int> materializer)
+    {
+        var entityInfo = RepoLookup.Entities[entityQueries[0].EntityId];
+        var queries = new string[entityQueries.Count];
+        var param = new SqlParameter[entityQueries.Count][];
+
+        for(var i = 0; i < queries.Length; i++)
+            queries[i] = InsertQuery.ComposeRow(entityQueries[i], param, i);
+
+        return SqlExecute.WriteReadersAsync(entityQueries[0].ModelId, entityInfo.DbFQName, queries, param, materializer);
+    }
+
     private static class InsertQuery
     {
+        //the same statement and parameters Execute builds for one row
+        internal static string ComposeRow(EntityQuery entityQuery, SqlParameter[][] param, int index)
+        {
+            var entityInfo = RepoLookup.Entities[entityQuery.EntityId];
+            var valuesToSet = entityQuery.Changes;
+            var keys = entityQuery.Where;
+            var valToSetParam = Parameters.ComposeForInsert(entityInfo, valuesToSet);
+
+            if(keys != null && keys.Count > 0)
+            {
+                param[index] = valToSetParam;
+                return Compose(entityInfo, valuesToSet, keys);
+            }
+
+            var paramNames = new HashSet<string>();
+            var paramList = new List<SqlParameter>(valToSetParam.Length);
+
+            for(var i = 0; i < valToSetParam.Length; i++)
+            {
+                if(paramNames.Contains(valToSetParam[i].ParameterName))
+                    continue;
+
+                paramNames.Add(valToSetParam[i].ParameterName);
+                paramList.Add(valToSetParam[i]);
+            }
+
+            param[index] = paramList.ToArray();
+            return Compose(entityInfo, valuesToSet);
+        }
         internal static void Execute(int modelId, int entityId, List<IQueryFilter> valuesToSet, Action<SqlDataReader> materializer)
         {
             var entityInfo = RepoLookup.Entities[entityId];
