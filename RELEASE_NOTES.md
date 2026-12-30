@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.5 — 2026-12-30
 
 ### SQLite list insert in one transaction (SF-256)
 
