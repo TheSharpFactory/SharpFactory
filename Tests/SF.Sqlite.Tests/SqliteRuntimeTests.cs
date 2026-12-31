@@ -95,6 +95,7 @@ public sealed class SqliteRuntimeTests
         "navigation properties Shipment to Warehouse and Warehouse1",
         "navigation properties Warehouse to Shipments and Shipments1",
         "four levels of navigation properties with Then",
+        "four levels of navigation properties with Then and a filter",
         "Append after Then",
         "the same navigation property appended twice, two paths below it",
         "navigation property Employee manager (self reference)",

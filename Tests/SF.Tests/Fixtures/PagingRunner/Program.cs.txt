@@ -408,8 +408,7 @@ internal static class Program
         var from = warehouses[0];
         var to = warehouses[1];
 
-        //four levels: the destination, the shipments into it, each one's origin, the shipments out of that (without a
-        //filter: a filter with a path this deep is another fault, in the SQL)
+        //four levels: the destination, the shipments into it, each one's origin, the shipments out of that
         var all = schema.Shipment.ToList(new Query<ShipmentProperty>().BeginNavProps().Append(ShipmentNavProperty.Warehouse1).Then(WarehouseNavProperty.Shipments1).Then(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments).EndNavProps());
         Shipment deep = null;
         foreach(var row in all)
@@ -423,6 +422,15 @@ internal static class Program
             throw new InvalidOperationException("four levels of navigation properties with Then: a level is missing or wrong");
 
         Console.WriteLine("PASS four levels of navigation properties with Then");
+
+        //the same four levels with a filter: the filter names the main table, which only the first level's statement can
+        //see; the third level repeated it inside its own and failed (no such column / could not be bound)
+        var filtered = schema.Shipment.Single(ShipmentsFrom(from.Id).BeginNavProps().Append(ShipmentNavProperty.Warehouse1).Then(WarehouseNavProperty.Shipments1).Then(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments).EndNavProps());
+        var filteredInto = filtered.Warehouse1?.Shipments1;
+        if(filtered.Warehouse1 == null || filtered.Warehouse1.Id != to.Id || filteredInto == null || filteredInto.Count != 1 || filteredInto[0].Warehouse == null || filteredInto[0].Warehouse.Id != from.Id || filteredInto[0].Warehouse.Shipments == null || filteredInto[0].Warehouse.Shipments.Count != 1)
+            throw new InvalidOperationException("four levels of navigation properties with Then and a filter: a level is missing or wrong");
+
+        Console.WriteLine("PASS four levels of navigation properties with Then and a filter");
 
         //Append after Then: Warehouse1 has the same number in its enum as Shipments1, the step before it, in its own
         var appended = schema.Shipment.Single(ShipmentsFrom(from.Id).BeginNavProps().Append(ShipmentNavProperty.Warehouse).Then(WarehouseNavProperty.Shipments1).Append(ShipmentNavProperty.Warehouse1).EndNavProps());

@@ -5,6 +5,24 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
+## Unreleased
+
+### Filtered navigation paths three levels deep (SF-244)
+
+Fixes
+- A query with a filter and a navigation path of three levels or more failed on both engines (reported again on
+  SQLite, 2026-12-31: `WorkSprint` filtered on `WorkEpicId`, `.Append(WorkWaves).Then(WorkTasks).Then(WorkTaskFiles)`
+  gave "no such column: A.WorkEpicId"; SQL Server gives "The multi-part identifier \"A.WorkEpicId\" could not be
+  bound").
+- Cause: each level's statement wraps the one above it, and `ComposeNavProps` passed the main filter down to every
+  level. The filter names the main table's alias, which only the first level's statements can see (the main select
+  is a subquery right inside them); from the third level on it is two subqueries deep, out of scope.
+- Fix (`DatabaseSelect.cs`, both engines): the filter goes only to the second level (`depth == 1 ? where :
+  string.Empty`), where it is redundant but valid, so the SQL of every query that worked is byte-identical; the
+  levels below already filter through the statement they wrap.
+- Tests: the SQLite and SQL Server runners run the four-level path (one → many → one → many) with a filter, which
+  failed before the fix; the comment that left the filter out of the four-level test is gone.
+
 ## 1.2.4.5 — 2026-12-30
 
 ### SQLite list insert in one transaction (SF-256)

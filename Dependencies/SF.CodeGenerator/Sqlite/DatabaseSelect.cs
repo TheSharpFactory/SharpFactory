@@ -292,8 +292,9 @@ public static partial class Database
                 statements[index++] = navPropSelect;
 
                 //the levels below wrap this statement, which already holds the main select with its ORDER BY, LIMIT and paging:
-                //repeating the ORDER BY there is wasted work, and a second OFFSET returns the wrong rows
-                ComposeNavProps(statements, ref index, subEntity, alias, depth + 1, paginationSettings, navProp.NavProps, navPropSelect, where, string.Empty, string.Empty, false, navProp.IsParent);
+                //repeating the ORDER BY there is wasted work, and a second OFFSET returns the wrong rows.
+                //the WHERE names the main table's alias, which only the next level down can see: deeper, it is inside a subquery
+                ComposeNavProps(statements, ref index, subEntity, alias, depth + 1, paginationSettings, navProp.NavProps, navPropSelect, depth == 1 ? where : string.Empty, string.Empty, string.Empty, false, navProp.IsParent);
             }
         }
 

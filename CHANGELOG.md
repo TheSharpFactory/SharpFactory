@@ -3,6 +3,16 @@
 What changed in each published release of The Sharp Factory, newest first. Each section is also the text of that
 release on GitHub, with its downloads.
 
+## Unreleased
+
+### Fixes
+
+- **A filtered query whose navigation properties go three levels deep works.** `.Append(Sprints...).Then(Waves).Then(Tasks).Then(Files)`
+  with a `BeginPredicate` failed on both engines ("no such column" on SQLite, "could not be bound" on SQL Server):
+  the third level repeated the filter, which names the main table, inside a statement where that table is out of
+  sight. The filter now stays at the levels that can see it. The SQL of every query that already worked is
+  unchanged.
+
 ## 1.2.4.5 — 2026-12-30
 
 ### Changes
