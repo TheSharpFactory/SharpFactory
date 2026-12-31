@@ -5,7 +5,7 @@ release gives them its version. Version rules: see [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## Unreleased
+## 1.2.4.6 — 2026-12-31
 
 ### Filtered navigation paths three levels deep (SF-244)
 
